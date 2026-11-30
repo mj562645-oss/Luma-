@@ -23,9 +23,9 @@ over a versioned, allowlisted IPC contract.
 
 ## Status: what is actually built
 
-Phase 1 (Foundation) is implemented. Later phases are **scaffolded, not faked**: the
-Gradle wiring, namespace and self-describing module descriptor exist, and nothing
-pretends to work.
+Phases 1 (Foundation) and 2 (Visual System) are implemented. Later phases are
+**scaffolded, not faked**: the Gradle wiring, namespace and self-describing module
+descriptor exist, and nothing pretends to work.
 
 | Deliverable | State |
 |---|---|
@@ -39,8 +39,13 @@ pretends to work.
 | Glass Engine interfaces + material model | ✅ Implemented |
 | Three rendering profiles (ULTRA / BALANCED / LITE) | ✅ Implemented |
 | `GlassSurface` — functional reusable glass component | ✅ Implemented |
-| Glass component library (card, button, bars, slider, switch, search, …) | ✅ Implemented |
-| Demonstration screens (onboarding, Glass Playground, App Glass, About) | ✅ Implemented |
+| Glass component library (card, button, bars, slider, search, segmented control, choice group, …) | ✅ Implemented |
+| **Phase 2** — material presets (clear / frosted / regular / tinted / prominent), persisted | ✅ Implemented |
+| **Phase 2** — motion system respecting the system animation scale, battery saver and low RAM | ✅ Implemented |
+| **Phase 2** — `GlassDialog`, `GlassBottomSheet`, `GlassSwitch`, `GlassNotification`, `GlassWidget` | ✅ Implemented |
+| **Phase 2** — animated material transition (dials, presets, profile changes glide; snaps when animations are off) | ✅ Implemented |
+| **Phase 2** — backdrop recorded once per scene into a `GraphicsLayer` (was: re-drawn per surface) | ✅ Implemented |
+| Demonstration screens (onboarding, Glass Playground, App Glass, About) — every control wired | ✅ Implemented |
 | Unit tests (pure decision logic) | ✅ Implemented |
 | Instrumentation test (on-device glass rendering) | ✅ Written — needs an emulator |
 | GitHub Actions CI | ✅ Implemented |
@@ -86,11 +91,32 @@ machine satisfy this automatically.
    what is really behind it, blurs it with `RenderEffect`, then layers tint, specular
    highlight and a hairline border. Below Android 12 (or on LITE) it degrades to
    simulated depth with gradients — same visual language, no blur cost.
-4. **Persists settings.** Every dial writes to DataStore; the profile override is clamped
-   against real capabilities before it reaches a renderer.
+4. **Persists settings.** Every dial and the material preset write to DataStore; the
+   profile override is clamped against real capabilities before it reaches a renderer.
 5. **Talks to Luma Assistant.** `AssistantConnection` binds explicitly, queries
    capabilities, and reports "not installed" / "connected" / "version mismatch" honestly
    on the About screen.
+
+### What the Phase 2 build adds
+
+1. **Material presets.** `GlassPreset` applies role-based offsets to the six dials and
+   clamps them to the legibility range; `AppGlassSettings.effectiveTuning()` is the single
+   pure function that decides what a setting renders (preset applied, or a flat panel when
+   App Glass is off). Chosen in Settings → App Glass and in the Playground's bottom sheet.
+2. **A motion policy, not scattered durations.** `MotionProfile` (Full / Reduced / Minimal
+   / Disabled) is resolved from the system animator scale, low-RAM flag and battery saver,
+   provided by `GlassScene`, and read by every animated component through
+   `MotionProfile.spec()`. Animations off in the OS → every transition is a real `snap()`.
+3. **The remaining components.** `GlassDialog` and `GlassBottomSheet` (own window, real
+   drag-to-dismiss, backdrop re-recorded for the window), standalone `GlassSwitch` (48dp
+   target, `Role.Switch`, no ripple), `GlassNotification` (in-app component — it does
+   **not** post to the system shade), `GlassWidget` frame + `GlassWidgetStat`.
+4. **Animated material.** `animateGlassMaterialAsState` glides tint, blur, saturation,
+   highlight, border, refraction, shadow and elevation together; discrete flags are
+   re-derived from the animated values. Off when the OS has animations off.
+5. **Backdrop cached per scene.** `GlassScene` records the backdrop once into a
+   `GraphicsLayer`; surfaces `drawLayer` it. Cost per surface no longer scales with
+   wallpaper complexity, and nothing re-records because a sibling redrew.
 
 ---
 
@@ -106,9 +132,9 @@ LumaOS/
 │   ├── security/           # Android Keystore secret store, signature verification
 │   ├── device/             # Capability detection, power restrictions
 │   ├── permissions/        # Permission catalog, statuses, checker
-│   ├── design/             # Shape / motion / spacing / palette tokens, backdrop
-│   ├── glass-capabilities/ # Compose-free glass contracts: profiles, specs, tuning
-│   ├── glass/              # Glass Engine: material model, GlassScene, GlassSurface, components
+│   ├── design/             # Shape / spacing / palette tokens, backdrop, motion policy (MotionProfile)
+│   ├── glass-capabilities/ # Compose-free glass contracts: profiles, specs, tuning, presets
+│   ├── glass/              # Glass Engine: material model + animation, GlassScene, GlassSurface, all glass components
 │   ├── glass-renderer/     # RenderEffect backdrop-blur renderer
 │   ├── theme/              # Material 3 theme
 │   └── actions/            # Allowlisted action model + confirmation policy

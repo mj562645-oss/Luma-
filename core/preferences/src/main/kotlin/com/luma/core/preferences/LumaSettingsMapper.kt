@@ -2,6 +2,7 @@ package com.luma.core.preferences
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
 
@@ -15,7 +16,9 @@ import com.luma.core.glass.capabilities.RenderingProfile
  * Rules enforced here:
  *  - unknown enum names degrade to the default, never crash;
  *  - every glass dial is clamped through [GlassTuning.coerced];
- *  - a future [LumaSettings.schemaVersion] is downgraded rather than misread.
+ *  - keys a document predates (schema v1 has no preset) fall back to their default;
+ *  - a future [LumaSettings.schemaVersion] is reported as the current one rather than
+ *    misread, and a fresh store is reported as current too.
  */
 object LumaSettingsMapper {
 
@@ -37,10 +40,15 @@ object LumaSettingsMapper {
             else -> RenderingProfile.fromNameOrNull(storedProfile)
         }
 
+        // A v1 document predates this key; `null` and unknown names both mean REGULAR.
+        val preset = GlassPreset.fromNameOrNull(preferences[LumaSettingsKeys.APP_GLASS_PRESET])
+            ?: GlassPreset.REGULAR
+
         val storedTheme = preferences[LumaSettingsKeys.THEME_MODE]
         val themeMode = ThemeMode.entries.firstOrNull { it.name == storedTheme } ?: ThemeMode.SYSTEM
 
-        val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION] ?: 0
+        val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION]
+            ?: LumaSettings.CURRENT_SCHEMA_VERSION
         val schemaVersion = storedVersion.coerceAtMost(LumaSettings.CURRENT_SCHEMA_VERSION)
 
         return LumaSettings(
@@ -48,6 +56,7 @@ object LumaSettingsMapper {
             appGlass = AppGlassSettings(
                 enabled = preferences[LumaSettingsKeys.APP_GLASS_ENABLED] ?: true,
                 profileOverride = profileOverride,
+                preset = preset,
                 tuning = tuning,
                 excludedPackages = preferences[LumaSettingsKeys.APP_GLASS_EXCLUDED_PACKAGES]
                     ?: emptySet(),
@@ -64,11 +73,13 @@ object LumaSettingsMapper {
     }
 
     fun toPreferences(settings: LumaSettings): Preferences = mutablePreferencesOf().apply {
-        this[LumaSettingsKeys.SCHEMA_VERSION] = settings.schemaVersion
+        // Always written in the current shape: every missing field above was defaulted.
+        this[LumaSettingsKeys.SCHEMA_VERSION] = LumaSettings.CURRENT_SCHEMA_VERSION
 
         this[LumaSettingsKeys.APP_GLASS_ENABLED] = settings.appGlass.enabled
         this[LumaSettingsKeys.APP_GLASS_PROFILE] = settings.appGlass.profileOverride?.name
             ?: LumaSettingsKeys.PROFILE_AUTO
+        this[LumaSettingsKeys.APP_GLASS_PRESET] = settings.appGlass.preset.name
         val tuning = settings.appGlass.tuning.coerced()
         this[LumaSettingsKeys.GLASS_INTENSITY] = tuning.intensity
         this[LumaSettingsKeys.GLASS_BLUR] = tuning.blur

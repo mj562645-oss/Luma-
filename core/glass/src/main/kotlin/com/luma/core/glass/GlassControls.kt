@@ -1,7 +1,7 @@
 package com.luma.core.glass
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -25,8 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,10 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.luma.core.design.LocalMotionProfile
 import com.luma.core.design.LumaMotion
 import com.luma.core.design.LumaShapes
 import com.luma.core.design.LumaSpacing
@@ -79,8 +81,7 @@ fun GlassSlider(
 
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -114,8 +115,8 @@ fun GlassSlider(
 }
 
 /**
- * Settings row: title + optional subtitle on the left, a glass-styled switch on the
- * right. The whole row is the touch target, which is what makes it usable one-handed.
+ * Settings row: title + optional subtitle on the left, a [GlassSwitch] on the right.
+ * The whole row is the touch target, which is what makes it usable one-handed.
  */
 @Composable
 fun GlassSwitchRow(
@@ -160,17 +161,9 @@ fun GlassSwitchRow(
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = material.accentColor,
-                checkedTrackColor = material.accentColor.copy(alpha = 0.45f),
-                uncheckedThumbColor = material.contentColor.copy(alpha = 0.7f),
-                uncheckedTrackColor = material.contentColor.copy(alpha = 0.16f),
-            ),
-        )
+        // The row itself toggles; the switch is the visual state, so it must not also
+        // handle clicks or a tap on the thumb would fire twice.
+        GlassSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -258,6 +251,9 @@ fun GlassSearchBar(
  * three rendering profiles). Options that are not available on this device are still
  * rendered, but disabled and labelled — Luma never hides a capability it cannot
  * deliver, it explains it.
+ *
+ * Suited to two to four short labels. For more options, or options that need an
+ * explanation, use [GlassChoiceGroup].
  */
 @Composable
 fun GlassSegmentedControl(
@@ -268,6 +264,7 @@ fun GlassSegmentedControl(
 ) {
     require(options.isNotEmpty()) { "GlassSegmentedControl needs at least one option" }
     val material = LocalGlassMaterial.current
+    val motion = LocalMotionProfile.current
 
     GlassSurface(modifier = modifier.fillMaxWidth(), shape = LumaShapes.pill) {
         Row(
@@ -280,7 +277,7 @@ fun GlassSegmentedControl(
                 val isSelected = option.id == selectedId
                 val fill by animateColorAsState(
                     targetValue = if (isSelected) material.accentColor.copy(alpha = 0.30f) else Color.Transparent,
-                    animationSpec = tween(LumaMotion.DurationShort),
+                    animationSpec = motion.spec(LumaMotion.DurationShort),
                     label = "segmentFill",
                 )
 
@@ -323,3 +320,117 @@ data class GlassSegmentedOption(
     /** Why this option is unavailable; shown by callers in a supporting line. */
     val disabledReason: String? = null,
 )
+
+/**
+ * Vertical single-choice list with a title and an optional explanation per option.
+ *
+ * The control to reach for when there are more than four options, or when each option
+ * needs a line of explanation (material presets, clearing policies). Rows are real
+ * radio buttons for accessibility (`Role.RadioButton` inside a `selectableGroup`) and
+ * the selected row is marked with the material accent — both as a tinted background and
+ * as the filled radio dot, which grows in under the active motion profile.
+ *
+ * Disabled options stay visible with their reason, exactly like [GlassSegmentedControl].
+ */
+@Composable
+fun GlassChoiceGroup(
+    options: List<GlassChoiceOption>,
+    selectedId: String,
+    onSelect: (GlassChoiceOption) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    require(options.isNotEmpty()) { "GlassChoiceGroup needs at least one option" }
+    val material = LocalGlassMaterial.current
+    val motion = LocalMotionProfile.current
+
+    Column(modifier.selectableGroup()) {
+        options.forEach { option ->
+            val isSelected = option.id == selectedId
+            val fill by animateColorAsState(
+                targetValue = if (isSelected) material.accentColor.copy(alpha = 0.16f) else Color.Transparent,
+                animationSpec = motion.spec(LumaMotion.DurationShort),
+                label = "choiceFill",
+            )
+            val dot by animateFloatAsState(
+                targetValue = if (isSelected) 1f else 0f,
+                animationSpec = motion.spec(LumaMotion.DurationShort),
+                label = "choiceDot",
+            )
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LumaShapes.small)
+                    .background(fill)
+                    .selectable(
+                        selected = isSelected,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = option.enabled,
+                        role = Role.RadioButton,
+                    ) { onSelect(option) }
+                    .padding(horizontal = LumaSpacing.sm, vertical = LumaSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LumaSpacing.md),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = option.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (option.enabled) material.contentColor else material.mutedContentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val detail = option.subtitle ?: option.disabledReason
+                    if (detail != null) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = material.mutedContentColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .size(RADIO_SIZE)
+                        .clip(CircleShape)
+                        .background(
+                            if (option.enabled) {
+                                material.contentColor.copy(alpha = 0.22f)
+                            } else {
+                                material.mutedContentColor.copy(alpha = 0.18f)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(RADIO_DOT)
+                            .graphicsLayer {
+                                scaleX = dot
+                                scaleY = dot
+                                alpha = dot
+                            }
+                            .clip(CircleShape)
+                            .background(material.accentColor),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One entry of a [GlassChoiceGroup]. */
+data class GlassChoiceOption(
+    val id: String,
+    val title: String,
+    val subtitle: String? = null,
+    val enabled: Boolean = true,
+    /** Why this option is unavailable; shown in place of [subtitle] when disabled. */
+    val disabledReason: String? = null,
+)
+
+private val RADIO_SIZE = 22.dp
+private val RADIO_DOT = 12.dp

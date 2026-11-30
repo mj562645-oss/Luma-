@@ -8,8 +8,8 @@ import com.luma.core.glass.capabilities.GlassTuning
 /**
  * The numeric output of material resolution — no Compose types.
  *
- * Splitting the maths from the colour work keeps the interesting part (how dials
- * become pixels) unit-testable on the JVM with no Android or Compose runtime.
+ * Splitting the maths from the colour work keeps the interesting part (how dials become
+ * pixels) unit-testable on the JVM with no Android or Compose runtime.
  */
 data class GlassMaterialParams(
     /** Alpha of the tint layer drawn over the backdrop. Higher = more opaque. */
@@ -32,14 +32,64 @@ data class GlassMaterialParams(
     val usesBackdrop: Boolean,
     /** True when depth must be faked with gradients (LITE / API < 31). */
     val usesSimulatedDepth: Boolean,
-)
+) {
+    companion object {
+
+        /**
+         * The single place that derives the *discrete* rendering decisions from the
+         * continuous values.
+         *
+         * Both `GlassMaterialMath.resolve` and the material animator go through here, so
+         * "when do we sample the backdrop, and how many passes do we get?" is defined once.
+         * In particular a material animating towards zero blur flips out of backdrop
+         * sampling exactly when the radius reaches zero — never before, never after.
+         *
+         * @param maxBackdropLayers the profile's backdrop pass budget
+         */
+        fun derive(
+            tintAlpha: Float,
+            blurRadiusPx: Int,
+            saturation: Float,
+            highlightAlpha: Float,
+            borderAlpha: Float,
+            refraction: Float,
+            shadowOpacity: Float,
+            maxBackdropLayers: Int,
+        ): GlassMaterialParams {
+            val radius = blurRadiusPx.coerceAtLeast(0)
+            val usesBackdrop = radius > 0
+            // The second (refraction) pass only makes sense when there is something to
+            // magnify and the user asked for some refraction.
+            val layers = if (usesBackdrop && refraction > 0f) {
+                maxBackdropLayers.coerceIn(1, MAX_BACKDROP_LAYERS)
+            } else {
+                1
+            }
+            return GlassMaterialParams(
+                tintAlpha = tintAlpha.coerceIn(0f, 1f),
+                blurRadiusPx = radius,
+                saturation = saturation,
+                highlightAlpha = highlightAlpha.coerceIn(0f, 1f),
+                borderAlpha = borderAlpha.coerceIn(0f, 1f),
+                refraction = refraction.coerceIn(0f, 1f),
+                shadowOpacity = shadowOpacity.coerceIn(0f, 1f),
+                backdropLayers = layers,
+                usesBackdrop = usesBackdrop,
+                usesSimulatedDepth = !usesBackdrop,
+            )
+        }
+
+        /** Hard cap on backdrop passes; ULTRA is the only profile that uses two. */
+        const val MAX_BACKDROP_LAYERS = 2
+    }
+}
 
 /**
  * Pure material maths.
  *
- * Every value is derived from (a) the [RenderingProfile][com.luma.core.glass.capabilities.RenderingProfile]
- * envelope, (b) what the device can do and (c) the user's dials — never from a
- * hard-coded constant, and never above the device's ceiling.
+ * Every value is derived from (a) the [GlassProfileSpec] envelope, (b) what the device can
+ * do and (c) the user's dials — never from a hard-coded constant, and never above the
+ * device's ceiling.
  */
 object GlassMaterialMath {
 
@@ -53,7 +103,6 @@ object GlassMaterialMath {
         // Real blur is only attempted when the platform can blur and the user asked for some.
         val canBlur = capabilities.supportsBackdropBlur && spec.maxBlurRadiusPx > 0
         val blurRadiusPx = if (canBlur) spec.blurRadiusFor(t.blur * lerp(0.45f, 1f, t.intensity)) else 0
-        val usesBackdrop = canBlur && blurRadiusPx > 0
 
         // Transparency lowers opacity; intensity raises it. Both stay inside the legibility band.
         val opacityFromTransparency = lerp(0.92f, 0.30f, t.transparency)
@@ -79,7 +128,7 @@ object GlassMaterialMath {
 
         val shadowOpacity = if (capabilities.supportsShadows) lerp(0f, 0.55f, t.intensity) else 0f
 
-        return GlassMaterialParams(
+        return GlassMaterialParams.derive(
             tintAlpha = tintAlpha,
             blurRadiusPx = blurRadiusPx,
             saturation = saturation,
@@ -87,9 +136,7 @@ object GlassMaterialMath {
             borderAlpha = borderAlpha,
             refraction = refraction,
             shadowOpacity = shadowOpacity,
-            backdropLayers = if (usesBackdrop) spec.backdropPasses else 1,
-            usesBackdrop = usesBackdrop,
-            usesSimulatedDepth = !usesBackdrop,
+            maxBackdropLayers = spec.backdropPasses,
         )
     }
 

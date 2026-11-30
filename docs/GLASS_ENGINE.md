@@ -15,8 +15,8 @@ Three honest options exist:
 
 | Approach | Verdict |
 |---|---|
-| Re-draw the scene's backdrop inside the surface, offset to align, then blur it | **Chosen** — real blur, correct alignment, public APIs only |
-| Blur a pre-captured bitmap of the backdrop | Correct but needs a capture step; planned Phase 2 optimisation |
+| Record the scene's backdrop once into a `GraphicsLayer`; each surface draws that layer, offset to align, then blurs it | **Chosen** — real blur, correct alignment, public APIs only; backdrop rasterised once per scene (Phase 2) |
+| Re-draw the backdrop painter inside every surface (Phase 1 approach) | Worked, but cost grew with (surfaces × wallpaper complexity); superseded by the layer cache |
 | Fake it with a translucent gradient and claim it is blur | Rejected — that is a lie the user can see |
 
 ---
@@ -35,13 +35,23 @@ GlassScene(
 }
 ```
 
-`GlassScene` does three things:
+`GlassScene` does five things:
 
 1. measures itself and publishes `GlassSceneMetrics` (size + `positionInRoot()`);
-2. provides the backdrop painter through `LocalGlassBackdrop`;
-3. resolves **one** `GlassMaterial` from capabilities + dials and provides it through
-   `LocalGlassMaterial`, so every surface in the subtree shares an immutable material
-   instead of resolving its own.
+2. draws the backdrop painter — and, in the same draw, **records** it into one
+   `GraphicsLayer` published through `LocalGlassBackdropLayer`. The recorder sits in
+   its own `graphicsLayer()`, so content invalidating elsewhere in the scene (a slider
+   moving) never re-records it; only a change to the backdrop itself does;
+3. resolves **one** `GlassMaterial` from capabilities + dials (+ the material preset,
+   applied by the caller) and provides it through `LocalGlassMaterial`, so every surface
+   in the subtree shares an immutable material instead of resolving its own;
+4. **animates** that material when it changes (`animateGlassMaterialAsState`): tint,
+   blur radius, saturation, highlight, border, refraction, shadow and elevation glide on
+   one Luma curve, and the discrete flags (`usesBackdrop`, layer count) are re-derived
+   from the *animated* values — a material sliding to zero blur hands over to simulated
+   depth exactly when the radius reaches zero;
+5. resolves the **motion profile** (system animation scale × low-RAM × battery saver) and
+   provides it through `LocalMotionProfile`, which every animated component reads.
 
 ---
 
@@ -64,6 +74,11 @@ GlassTuning (six dials, 0..1)      GlassCapabilities (device facts)
               GlassMaterial  (+ colours, Compose-only)
 ```
 
+`GlassMaterialParams.derive()` is the single place the *discrete* decisions
+(`usesBackdrop`, `usesSimulatedDepth`, backdrop layer count) are taken from the
+continuous values. Both `resolve()` and the material animator go through it, so the
+hand-over between real blur and simulated depth cannot drift between the two.
+
 `GlassMaterialMath` contains no Compose types, so every rule below is a unit test rather
 than a device experiment:
 
@@ -80,6 +95,27 @@ than a device experiment:
 - **Refraction exists only for profiles that support it** (`LITE.supportsRefraction ==
   false`), so the dial is inert rather than misleading there.
 - **Shadows are zeroed when `supportsShadows` is false** — no `0.dp` shadow hack.
+
+### Material presets (Phase 2)
+
+`GlassPreset` — `CLEAR`, `FROSTED`, `REGULAR`, `TINTED`, `PROMINENT` — is a set of
+*role-based offsets* on the six dials, not absolute values. `preset.apply(tuning)` adds
+the offset to each dial and clamps it back into `GlassTokens`, and that is what the
+scene receives (`AppGlassSettings.effectiveTuning()`):
+
+| Preset | intensity | blur | transparency | refraction | edge | dynamic tint | Intent |
+|---|---|---|---|---|---|---|---|
+| CLEAR | −0.18 | +0.12 | +0.30 | +0.15 | +0.10 | −0.10 | lightest glass Luma draws |
+| FROSTED | +0.10 | +0.28 | −0.08 | −0.05 | +0.15 | 0 | thick material for busy wallpapers |
+| REGULAR | 0 | 0 | 0 | 0 | 0 | 0 | the dials exactly as set |
+| TINTED | +0.06 | 0 | −0.05 | 0 | +0.05 | +0.30 | more wallpaper colour in the surface |
+| PROMINENT | +0.22 | −0.10 | −0.30 | −0.10 | +0.08 | 0 | most opaque; legible over anything |
+
+Because presets are offsets, the settings screen stays truthful: the sliders show the
+user's dials, the preset is a separate choice, and every preset still lands inside the
+legibility band (`GlassPresetMaterialTest` pins this for all three profiles). When App
+Glass is switched off, the preset is *not* applied — `DISABLED` is returned untouched, so
+no offset can partially re-enable glass.
 
 ---
 
@@ -127,6 +163,14 @@ hiding it.
 parent clip cuts it to the surface shape. This is what makes the blur read as refraction
 rather than as a frosted sticker.
 
+**Backdrop cache.** What each surface draws is not the painter but the scene's recorded
+`GraphicsLayer` (`drawLayer`), so the backdrop is rasterised **once per scene**, not
+once per surface per draw. The painter is only re-recorded when the backdrop itself
+changes — size, theme, wallpaper — never when a sibling surface redraws. Per surface the
+remaining cost is one layer draw plus the blur passes, independent of how complex the
+wallpaper is. The `hasContent` guard (`layer.size > 0`) is read at draw time because the
+first surface may draw in the same frame the backdrop is first recorded.
+
 **Layout safety.** The backdrop node reports a `0 × 0` measured size through
 `Modifier.layout { … }`, so it can never stretch the surface it decorates — only
 `content` decides how big a `GlassSurface` is. The surface Box uses
@@ -153,22 +197,34 @@ brushes are created once per size change rather than per frame, and both rendere
 
 ---
 
-## 6. What is not implemented (honestly)
+## 6. What is not implemented, or approximate (honestly)
 
-- **No backdrop bitmap cache.** Every glass surface re-draws the backdrop painter. With
-  the procedural `AuroraBackdrop` that is a handful of gradient draws; with a real
-  wallpaper bitmap it is one extra bitmap draw per surface. Caching it into a
-  `GraphicsLayer` is the first Phase 2 optimisation. Until then the cost is bounded by
-  `maxLiveSurfaces` and by the LITE profile.
 - **No cross-window blur.** `WindowManager.isCrossWindowBlurEnabled()` is *detected* and
   reported, but blurring another app's window requires that OEM opt-in plus, in practice,
   a privileged integration. Luma reports it as "not enabled" rather than pretending.
 - **No app-internal restyling.** Luma cannot reach into another app's view hierarchy. The
   App Glass compatibility layer offers Luma's *own* floating controls and styles apps that
   integrate the Luma SDK; the Settings screen says exactly that.
-- **No animation of the material.** Dials update the material immediately; animating
-  between materials is a Phase 2 refinement and will be gated on the same capability
-  checks as everything else.
+- **Dialog and sheet backdrop sampling is an approximation outside Luma's own shell.**
+  `GlassDialog` / `GlassBottomSheet` run in a separate window and re-record the same
+  backdrop painter into a fresh layer at *that window's* size and origin (nothing is
+  painted — the window stays transparent). This is pixel-identical to the activity's
+  backdrop only while the activity is edge-to-edge with a full-size window and the
+  painter is deterministic for a given size. Both hold for Luma's shell and
+  `AuroraBackdrop`; a letterboxed host or an animated wallpaper would make the blur
+  slightly misaligned, not wrong by a crash. See `GlassWindowBackdrop`.
+- **Exit transitions are time-boxed, not observed.** The overlay window stays composed
+  for exactly the exit duration (`motion.duration(DurationMedium)`) after `visible`
+  flips to false. Compose's own system-scale multiplier can shorten the real exit below
+  that, leaving a few idle frames; with animations disabled the window closes at once.
+- **Motion profile is read once per composition.** `rememberMotionProfile` reads
+  `ANIMATOR_DURATION_SCALE` when the scene is created. If the user changes that setting
+  while Luma is in the foreground, Compose's built-in `MotionDurationScale` still applies
+  to every `AnimationSpec` immediately; only Luma's *own* reductions (low RAM, battery
+  saver) and the "Motion" read-out on the playground lag until the next composition.
+  A stale read can never re-enable an animation the OS disabled.
+- **Refraction is a simulation** (a magnified second backdrop pass on ULTRA), labelled as
+  such in the UI. There is no real normal-map displacement.
 
 ---
 
@@ -176,9 +232,41 @@ brushes are created once per size change rather than per frame, and both rendere
 
 | Profile | Extra draws per visible surface | Idle cost |
 |---|---|---|
-| ULTRA | 2 backdrop + tint + chrome | zero — nothing invalidates |
-| BALANCED | 1 backdrop + tint + chrome | zero |
+| ULTRA | 2 × (`drawLayer` + blur pass) + tint + chrome | zero — nothing invalidates |
+| BALANCED | 1 × (`drawLayer` + blur pass) + tint + chrome | zero |
 | LITE | tint + chrome | zero |
 
-There is no per-frame work anywhere in the engine. Nothing animates while the user is not
-touching the screen, so a glass UI costs nothing while idle regardless of profile.
+The backdrop itself is one recording per scene, re-done only when it changes.
+
+There is no per-frame work anywhere in the engine at idle. The only sustained per-frame
+cost is a material animation in flight (a dial being dragged, a preset or profile being
+switched), and that exists only while a target value is changing — it is shortened by
+the active motion profile and skipped entirely when animations are disabled system-wide,
+in which case every material spec is `snap()`.
+
+---
+
+## 8. Motion
+
+Luma has one motion policy and every animated component reads it from
+`LocalMotionProfile`, provided by `GlassScene`:
+
+```
+Settings.Global.ANIMATOR_DURATION_SCALE ≤ 0   → MotionProfile.Disabled   (everything snaps)
+else device is low-RAM or in battery saver   → MotionProfile.Reduced    (0.6× durations)
+else                                         → MotionProfile.Full       (1× durations)
+```
+
+`MotionProfile.spec(baseMillis)` is the only way components build an `AnimationSpec`:
+`tween(duration × scale, LumaMotion.Standard)` or `snap()` when disabled. Press
+feedback, the navigation lens, the segmented-control fill, the switch thumb, dialog and
+sheet enter/exit, notification enter/exit and the material transition itself all go
+through it, so "how long does a press take?" has a single answer and a user who removed
+animations gets none — not 0ms tweens, actual `snap()`s.
+
+Compose already scales every `AnimationSpec` by the system animator duration scale; the
+profile sits on top of that to add the two reductions Compose does not know about
+(low RAM, battery saver) and to expose `isAnimationEnabled` for work Compose's scaling
+cannot reach (whether to keep an overlay window composed for an exit at all). Nothing in
+Luma runs a custom frame loop; there is no `withFrameNanos` anywhere outside the
+`delay` that keeps a closing overlay window alive for its exit.

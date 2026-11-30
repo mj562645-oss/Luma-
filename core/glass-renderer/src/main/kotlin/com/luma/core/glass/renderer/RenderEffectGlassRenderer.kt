@@ -2,7 +2,6 @@ package com.luma.core.glass.renderer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,12 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.saturation
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -31,7 +33,7 @@ import com.luma.core.glass.FlatGlassRenderer
 import com.luma.core.glass.GlassMaterial
 import com.luma.core.glass.GlassRenderer
 import com.luma.core.glass.GlassSceneMetrics
-import com.luma.core.glass.LocalGlassBackdrop
+import com.luma.core.glass.LocalGlassBackdropLayer
 import com.luma.core.glass.LocalGlassSceneMetrics
 import com.luma.core.glass.glassSurfaceChrome
 import kotlin.math.roundToInt
@@ -45,21 +47,23 @@ import kotlin.math.roundToInt
  * device that cannot pay for it.
  *
  * ### How the backdrop is sampled
- * A composable cannot read pixels drawn by a sibling, so this renderer re-draws the
- * scene's backdrop painter inside the surface — sized to the *scene*, not the surface
- * — and translates it by the surface's offset within the scene. The parent clip cuts
- * it to the surface shape. The result lines up with the real backdrop behind the
- * surface, which is what makes the blur read as refraction instead of as a frosted
- * sticker.
+ * A composable cannot read pixels drawn by a sibling, so the enclosing `GlassScene`
+ * rasterises its backdrop painter **once** into a [GraphicsLayer] at scene size and
+ * publishes it through [LocalGlassBackdropLayer]. Each surface draws that same recorded
+ * layer — measured to the *scene*, translated by the surface's offset within the scene,
+ * then blurred and saturated. The parent clip cuts it to the surface shape. The result
+ * lines up with the real backdrop behind the surface, which is what makes the blur read
+ * as refraction instead of as a frosted sticker.
  *
- * The backdrop node reports a `0 x 0` measured size, so it never stretches the
- * surface it decorates: only [content] decides how big a `GlassSurface` is.
+ * The backdrop node reports a `0 x 0` measured size, so it never stretches the surface
+ * it decorates: only [content] decides how big a `GlassSurface` is.
  *
  * ### Cost
- * One (BALANCED) or two (ULTRA) extra backdrop draws per visible surface. This is the
- * single most expensive thing Luma OS does, which is why it is gated on capability
- * and dropped entirely under the LITE profile. Caching the backdrop into a bitmap is
- * a planned Phase 2 optimisation and is **not** implemented yet.
+ * Per visible surface: one `drawLayer` call plus one (BALANCED) or two (ULTRA) blur
+ * passes over it. The backdrop *painter* is not invoked here at all — it ran once for
+ * the whole scene — so a surface's cost does not grow with the complexity of the
+ * wallpaper. This is the single most expensive thing Luma OS does, which is why it is
+ * gated on capability and dropped entirely under the LITE profile.
  */
 class RenderEffectGlassRenderer : GlassRenderer {
 
@@ -78,7 +82,7 @@ class RenderEffectGlassRenderer : GlassRenderer {
         }
 
         val metrics: GlassSceneMetrics = LocalGlassSceneMetrics.current
-        val backdrop = LocalGlassBackdrop.current
+        val backdropLayer: GraphicsLayer? = LocalGlassBackdropLayer.current
         val density = LocalDensity.current
         val blurRadius: Dp = with(density) { params.blurRadiusPx.toDp() }
 
@@ -103,32 +107,34 @@ class RenderEffectGlassRenderer : GlassRenderer {
                 .clip(shape),
             propagateMinConstraints = true,
         ) {
-            if (metrics.isMeasured && surfaceOrigin.isSpecified) {
+            if (backdropLayer != null && metrics.isMeasured && surfaceOrigin.isSpecified) {
                 BackdropLayer(
-                    material = material,
+                    backdropLayer = backdropLayer,
                     metrics = metrics,
                     surfaceOrigin = surfaceOrigin,
-                    backdrop = backdrop,
                     blurRadius = blurRadius,
                     magnification = 1f,
                     layerAlpha = 1f,
+                    saturation = params.saturation,
                 )
 
                 // ULTRA only: a slightly magnified, softer second copy. It displaces the
                 // sampled backdrop the way a convex glass edge refracts what is behind it.
                 if (params.backdropLayers > 1 && params.refraction > 0f) {
                     BackdropLayer(
-                        material = material,
+                        backdropLayer = backdropLayer,
                         metrics = metrics,
                         surfaceOrigin = surfaceOrigin,
-                        backdrop = backdrop,
                         blurRadius = blurRadius * 1.6f,
                         magnification = 1f + params.refraction * REFRACTION_MAGNIFICATION,
                         layerAlpha = REFRACTION_LAYER_ALPHA,
+                        saturation = params.saturation,
                     )
                 }
             }
 
+            // matchParentSize, not fillMaxSize: these layers must never influence the
+            // surface's measured size — only `content` does.
             Box(
                 Modifier
                     .matchParentSize()
@@ -140,15 +146,22 @@ class RenderEffectGlassRenderer : GlassRenderer {
         }
     }
 
+    /**
+     * Draws the scene's recorded backdrop, positioned so the surface samples exactly the
+     * region of the scene it sits over, then blurs and saturates that copy.
+     *
+     * The `hasContent` guard is read at draw time, not cached, because the layer is
+     * recorded by the scene in the same frame the first surface draws.
+     */
     @Composable
     private fun BackdropLayer(
-        material: GlassMaterial,
+        backdropLayer: GraphicsLayer,
         metrics: GlassSceneMetrics,
         surfaceOrigin: Offset,
-        backdrop: @Composable (Modifier) -> Unit,
         blurRadius: Dp,
         magnification: Float,
         layerAlpha: Float,
+        saturation: Float,
     ) {
         val deltaX = (metrics.origin.x - surfaceOrigin.x).roundToInt()
         val deltaY = (metrics.origin.y - surfaceOrigin.y).roundToInt()
@@ -158,7 +171,7 @@ class RenderEffectGlassRenderer : GlassRenderer {
         Box(
             Modifier
                 // Report 0x0 to the parent so this decorative layer never affects the
-                // surface's size, while still measuring the backdrop at scene size.
+                // surface's size, while still being laid out at scene size.
                 .layout { measurable, _ ->
                     val placeable = measurable.measure(Constraints.fixed(sceneWidth, sceneHeight))
                     layout(0, 0) { placeable.placeRelative(deltaX, deltaY) }
@@ -171,10 +184,15 @@ class RenderEffectGlassRenderer : GlassRenderer {
                     alpha = layerAlpha
                 }
                 .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                .saturation(saturation = material.params.saturation),
-        ) {
-            backdrop(Modifier.fillMaxSize())
-        }
+                .saturation(saturation = saturation)
+                .drawWithCache {
+                    onDrawBehind {
+                        if (backdropLayer.size.width > 0 && backdropLayer.size.height > 0) {
+                            drawLayer(backdropLayer)
+                        }
+                    }
+                },
+        )
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.luma.core.common.log.LumaLog
+import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
 import kotlinx.coroutines.flow.Flow
@@ -61,6 +62,10 @@ class DataStoreLumaSettingsRepository(
 
     override suspend fun setTuning(tuning: GlassTuning) {
         updateAppGlass { it.copy(tuning = tuning.coerced()) }
+    }
+
+    override suspend fun setPreset(preset: GlassPreset) {
+        updateAppGlass { it.copy(preset = preset) }
     }
 
     override suspend fun setExcludedPackages(packages: Set<String>) {

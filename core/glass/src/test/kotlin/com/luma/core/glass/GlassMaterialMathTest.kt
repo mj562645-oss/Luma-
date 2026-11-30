@@ -187,4 +187,64 @@ class GlassMaterialMathTest {
 
         assertEquals(1f, params.saturation, EPS)
     }
+
+    // ---- GlassMaterialParams.derive: the discrete decisions, shared by resolve() and the animator ----
+
+    @Test
+    fun `derive hands over to simulated depth exactly when the radius reaches zero`() {
+        val almost = GlassMaterialParams.derive(0.5f, 1, 1f, 0.1f, 0.1f, 0.5f, 0.2f, maxBackdropLayers = 2)
+        val zero = GlassMaterialParams.derive(0.5f, 0, 1f, 0.1f, 0.1f, 0.5f, 0.2f, maxBackdropLayers = 2)
+
+        assertTrue(almost.usesBackdrop)
+        assertFalse(almost.usesSimulatedDepth)
+        assertFalse(zero.usesBackdrop)
+        assertTrue(zero.usesSimulatedDepth)
+    }
+
+    @Test
+    fun `derive never draws a second backdrop layer without refraction to justify it`() {
+        val noRefraction = GlassMaterialParams.derive(0.5f, 20, 1f, 0.1f, 0.1f, 0f, 0.2f, maxBackdropLayers = 2)
+        val withRefraction = GlassMaterialParams.derive(0.5f, 20, 1f, 0.1f, 0.1f, 0.4f, 0.2f, maxBackdropLayers = 2)
+
+        assertEquals(1, noRefraction.backdropLayers)
+        assertEquals(2, withRefraction.backdropLayers)
+    }
+
+    @Test
+    fun `derive caps backdrop layers at the hard maximum and never below one`() {
+        assertEquals(2, GlassMaterialParams.derive(0.5f, 20, 1f, 0.1f, 0.1f, 0.4f, 0.2f, maxBackdropLayers = 7).backdropLayers)
+        assertEquals(1, GlassMaterialParams.derive(0.5f, 20, 1f, 0.1f, 0.1f, 0.4f, 0.2f, maxBackdropLayers = 1).backdropLayers)
+        assertEquals(1, GlassMaterialParams.derive(0.5f, 20, 1f, 0.1f, 0.1f, 0.4f, 0.2f, maxBackdropLayers = 0).backdropLayers)
+    }
+
+    @Test
+    fun `derive clamps every alpha and a negative radius`() {
+        val params = GlassMaterialParams.derive(1.7f, -5, 1f, -0.2f, 2f, 1.5f, -1f, maxBackdropLayers = 2)
+
+        assertEquals(1f, params.tintAlpha, EPS)
+        assertEquals(0, params.blurRadiusPx)
+        assertEquals(0f, params.highlightAlpha, EPS)
+        assertEquals(1f, params.borderAlpha, EPS)
+        assertEquals(1f, params.refraction, EPS)
+        assertEquals(0f, params.shadowOpacity, EPS)
+        assertTrue(params.usesSimulatedDepth)
+    }
+
+    @Test
+    fun `resolve and derive agree on the discrete flags for the same numbers`() {
+        val resolved = GlassMaterialMath.resolve(GlassProfileSpec.BALANCED, capabilities(), GlassTuning.DEFAULT)
+
+        val derived = GlassMaterialParams.derive(
+            tintAlpha = resolved.tintAlpha,
+            blurRadiusPx = resolved.blurRadiusPx,
+            saturation = resolved.saturation,
+            highlightAlpha = resolved.highlightAlpha,
+            borderAlpha = resolved.borderAlpha,
+            refraction = resolved.refraction,
+            shadowOpacity = resolved.shadowOpacity,
+            maxBackdropLayers = GlassProfileSpec.BALANCED.backdropPasses,
+        )
+
+        assertEquals(resolved, derived)
+    }
 }

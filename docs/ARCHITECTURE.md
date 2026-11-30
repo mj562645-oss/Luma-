@@ -65,16 +65,31 @@ value object — no Android types — so every downstream decision is unit-testa
 The Compose-free glass contracts: `RenderingProfile` (ULTRA/BALANCED/LITE),
 `GlassProfileSpec` (the numeric envelope each profile may spend), `GlassCapabilities`
 (resolved booleans + `supports(profile)` + `clamp(profile)`), `GlassTuning` (the six user
-dials) and `GlassTokens` (their legal bounds). `RenderingProfileRecommender` is the
-policy that picks a default and explains it.
+dials), `GlassTokens` (their legal bounds) and `GlassPreset` (the five named materials as
+clamped offsets on the dials). `RenderingProfileRecommender` is the policy that picks a
+default and explains it.
+
+### `core:design`
+Shape, spacing, colour and motion tokens, plus the motion *policy*: `MotionProfile`
+(Full / Reduced / Minimal / Disabled), the pure `MotionProfileResolver` ladder and
+`rememberMotionProfile`, which reads the system animator scale. It depends on no other
+Luma module.
 
 ### `core:glass`
-The Glass Engine: `GlassMaterial`, `GlassMaterialMath`, `GlassScene`, `GlassSurface`, the
-`GlassRenderer` contract, `FlatGlassRenderer` (always-available fallback) and the
-component library. See [`GLASS_ENGINE.md`](GLASS_ENGINE.md).
+The Glass Engine: `GlassMaterial`, `GlassMaterialMath` (+ `GlassMaterialParams.derive`),
+`GlassMaterialAnimation` (animated material transition), `GlassScene` (records the
+backdrop into one `GraphicsLayer`, provides material + motion profile), `GlassSurface`,
+`GlassWindow` (what dialog/sheet windows need to sample the backdrop), the `GlassRenderer`
+contract, `FlatGlassRenderer` (always-available fallback) and the component library:
+`GlassCard`, `GlassButton`, `GlassTextButton`, `GlassIconButton`, `GlassIconContainer`,
+`GlassToolbar`, `GlassNavigationBar`, `GlassSlider`, `GlassSwitch`/`GlassSwitchRow`,
+`GlassSearchBar`, `GlassSegmentedControl`, `GlassChoiceGroup`, `GlassDialog`,
+`GlassBottomSheet`, `GlassNotification`, `GlassWidget`/`GlassWidgetStat`. See
+[`GLASS_ENGINE.md`](GLASS_ENGINE.md).
 
 ### `core:glass-renderer`
-`RenderEffectGlassRenderer` — the Android 12+ backdrop-blur implementation, plus
+`RenderEffectGlassRenderer` — the Android 12+ backdrop-blur implementation (draws the
+scene's recorded backdrop layer, offset to align, under a `RenderEffect` blur), plus
 `rememberLumaGlassRenderer(capabilities)` which chooses a renderer without ever
 constructing the expensive path on a device that cannot use it.
 
@@ -138,14 +153,17 @@ GlassSlider (features:home)
    → DataStore edit { }                          [persisted locally]
    → settings Flow emits
    → LumaRoot recomposes
-   → effectiveTuning(settings)
-   → GlassScene(tuning = …) resolves a new GlassMaterial
-   → every GlassSurface in the subtree re-renders on the new material
+   → settings.appGlass.effectiveTuning()         [preset applied, or DISABLED]
+   → GlassScene(tuning = …) resolves a target GlassMaterial
+   → animateGlassMaterialAsState(target) glides to it (or snaps) under MotionProfile
+   → every GlassSurface in the subtree re-renders on the animated material
 ```
 
-No event bus, no global mutable state, no polling. The profile override travels the same
-path and is clamped by `GlassCapabilities.clamp` before it reaches a renderer, so a stale
-preference can never ask a device for blur it cannot do.
+Choosing a material preset travels the identical path (`setPreset(preset)`); the preset is
+applied inside `AppGlassSettings.effectiveTuning()`, a pure function, so "what does this
+setting render?" is a unit test. No event bus, no global mutable state, no polling. The
+profile override travels the same path and is clamped by `GlassCapabilities.clamp` before
+it reaches a renderer, so a stale preference can never ask a device for blur it cannot do.
 
 ---
 
@@ -167,10 +185,16 @@ the only place it can be.
 ## 6. Performance rules the architecture enforces
 
 - **Nothing renders while idle.** The backdrop is procedural and static; there is no
-  animation loop and no `withFrameNanos` anywhere in the codebase.
+  animation loop and no `withFrameNanos` anywhere in the codebase. Every animation is a
+  Compose `AnimationSpec` that exists only while a target value is in flight.
 - **The expensive path is opt-in by capability.** `RenderEffectGlassRenderer` is only
   constructed when `supportsBackdropBlur` is true, and it delegates to
   `FlatGlassRenderer` per-surface when the material resolves to no blur.
+- **The backdrop is rasterised once per scene.** Surfaces draw the recorded
+  `GraphicsLayer`; sibling invalidation never re-records it.
+- **Motion is a capability too.** `MotionProfileResolver` disables animation when the OS
+  does and reduces it on low-RAM or battery-saver devices; components skip transitions
+  outright when `isAnimationEnabled` is false rather than running 0ms ones.
 - **Cost is capped by profile.** `GlassProfileSpec.maxLiveSurfaces` is the documented
   budget for how many glass surfaces a layout should show at once.
 - **Battery saver and low RAM de-rate immediately** — both force LITE.

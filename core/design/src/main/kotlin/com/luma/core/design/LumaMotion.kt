@@ -41,22 +41,3 @@ object LumaSpacing {
     /** Minimum touch target mandated by the design system. */
     val TouchTarget: Dp = 48.dp
 }
-
-/**
- * How much animation the device should be asked to render.
- *
- * Created from [com.luma.core.device.PowerRestrictions] and the active rendering
- * profile; never from a hard-coded guess.
- */
-data class MotionProfile(
-    val scale: Float,
-    val respectsReducedMotion: Boolean,
-) {
-    fun duration(baseMillis: Int): Int = (baseMillis * scale).toInt().coerceAtLeast(1)
-
-    companion object {
-        val Full = MotionProfile(scale = 1f, respectsReducedMotion = true)
-        val Reduced = MotionProfile(scale = 0.6f, respectsReducedMotion = true)
-        val Minimal = MotionProfile(scale = 0.25f, respectsReducedMotion = true)
-    }
-}

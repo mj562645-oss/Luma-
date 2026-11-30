@@ -19,6 +19,8 @@ internal object LumaSettingsKeys {
     // App Glass
     val APP_GLASS_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("app_glass_enabled")
     val APP_GLASS_PROFILE: Preferences.Key<String> = stringPreferencesKey("app_glass_profile")
+    /** Schema v2. Absent in a v1 document → [GlassPreset.REGULAR]. */
+    val APP_GLASS_PRESET: Preferences.Key<String> = stringPreferencesKey("app_glass_preset")
     val GLASS_INTENSITY: Preferences.Key<Float> = floatPreferencesKey("glass_intensity")
     val GLASS_BLUR: Preferences.Key<Float> = floatPreferencesKey("glass_blur")
     val GLASS_TRANSPARENCY: Preferences.Key<Float> = floatPreferencesKey("glass_transparency")

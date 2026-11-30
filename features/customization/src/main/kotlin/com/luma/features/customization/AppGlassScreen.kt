@@ -17,19 +17,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassButton
 import com.luma.core.glass.GlassCard
+import com.luma.core.glass.GlassChoiceGroup
+import com.luma.core.glass.GlassChoiceOption
 import com.luma.core.glass.GlassInfoCard
 import com.luma.core.glass.GlassSectionHeader
 import com.luma.core.glass.GlassSegmentedControl
 import com.luma.core.glass.GlassSegmentedOption
 import com.luma.core.glass.GlassSlider
+import com.luma.core.glass.GlassSwitch
 import com.luma.core.glass.GlassSwitchRow
 import com.luma.core.glass.GlassToolbar
 import com.luma.core.glass.LocalGlassMaterial
 import com.luma.core.glass.capabilities.GlassCapabilities
+import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.GlassTokens
 import com.luma.core.glass.capabilities.RenderingProfile
@@ -45,8 +48,8 @@ private const val PROFILE_AUTO = "AUTO"
  * Settings → Appearance → App Glass.
  *
  * Everything here is real and wired to DataStore: the master switch, the performance
- * profile, the six dials, per-app exclusions and the permission state that the overlay
- * compatibility layer depends on.
+ * profile, the material preset, the six dials, per-app exclusions and the permission
+ * state that the overlay compatibility layer depends on.
  *
  * The compatibility section states plainly what the third-party layer can do. Luma can
  * draw its *own* floating controls over another app and can style apps that integrate
@@ -63,6 +66,7 @@ fun AppGlassScreen(
     onEnabledChange: (Boolean) -> Unit,
     onProfileOverrideChange: (RenderingProfile?) -> Unit,
     onTuningChange: (GlassTuning) -> Unit,
+    onPresetChange: (GlassPreset) -> Unit,
     onExcludedChange: (packageName: String, excluded: Boolean) -> Unit,
     onOpenPermissionSettings: (PermissionId) -> Unit,
     modifier: Modifier = Modifier,
@@ -133,7 +137,28 @@ fun AppGlassScreen(
         Spacer(Modifier.height(LumaSpacing.lg))
 
         GlassCard(modifier = Modifier.fillMaxWidth()) {
-            GlassSectionHeader("Material")
+            GlassSectionHeader("Material preset")
+            GlassChoiceGroup(
+                options = GlassPreset.entries.map { preset ->
+                    GlassChoiceOption(id = preset.name, title = preset.label, subtitle = preset.description)
+                },
+                selectedId = settings.preset.name,
+                onSelect = { option -> GlassPreset.fromNameOrNull(option.id)?.let(onPresetChange) },
+            )
+            Spacer(Modifier.height(LumaSpacing.sm))
+            Text(
+                text = "A preset shifts the six dials below towards a role (clearer, more frosted, " +
+                    "more prominent). The dials stay yours — the preset is applied on top of them " +
+                    "and clamped to the legibility range.",
+                style = MaterialTheme.typography.bodySmall,
+                color = material.mutedContentColor,
+            )
+        }
+
+        Spacer(Modifier.height(LumaSpacing.lg))
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            GlassSectionHeader("Material dials")
             GlassSlider(
                 label = "Glass intensity",
                 value = tuning.intensity,
@@ -315,16 +340,8 @@ private fun AppRow(
             maxLines = 1,
         )
         Spacer(Modifier.width(LumaSpacing.xs))
-        androidx.compose.material3.Switch(
-            checked = !excluded,
-            onCheckedChange = { onExcludedChange(!it) },
-            colors = androidx.compose.material3.SwitchDefaults.colors(
-                checkedThumbColor = material.accentColor,
-                checkedTrackColor = material.accentColor.copy(alpha = 0.45f),
-                uncheckedThumbColor = material.contentColor.copy(alpha = 0.7f),
-                uncheckedTrackColor = material.contentColor.copy(alpha = 0.16f),
-            ),
-        )
+        // "On" means App Glass applies to this app; excluded is the off state.
+        GlassSwitch(checked = !excluded, onCheckedChange = { onExcludedChange(!it) })
     }
 }
 

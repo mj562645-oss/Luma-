@@ -34,7 +34,6 @@ import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
 import com.luma.core.glass.capabilities.RenderingProfileRecommender
 import com.luma.core.glass.renderer.rememberLumaGlassRenderer
-import com.luma.core.permissions.PermissionId
 import com.luma.core.permissions.PermissionState
 import com.luma.core.preferences.LumaSettings
 import com.luma.core.preferences.ThemeMode
@@ -63,7 +62,8 @@ private enum class Destination { HOME, APP_GLASS, ABOUT }
  *     is ever drawn from assumed defaults);
  *  2. resolve the effective profile by clamping the stored choice against the device's
  *     real capabilities;
- *  3. install the renderer and the glass scene every screen renders inside;
+ *  3. install the renderer and the glass scene every screen renders inside — the scene
+ *     animates material changes and provides the motion profile every component reads;
  *  4. route between onboarding and the main shell.
  */
 @Composable
@@ -182,9 +182,11 @@ private fun MainShell(
                     capabilities = capabilities,
                     recommendedProfile = recommendedProfile,
                     selectedProfile = effectiveProfile(settings, capabilities, recommendedProfile),
-                    tuning = effectiveTuning(settings),
+                    tuning = settings.appGlass.tuning,
+                    preset = settings.appGlass.preset,
                     onSelectProfile = { profile -> scope.launch { repository.setProfileOverride(profile) } },
                     onTuningChange = { tuning -> scope.launch { repository.setTuning(tuning) } },
+                    onPresetChange = { preset -> scope.launch { repository.setPreset(preset) } },
                 )
 
                 Destination.APP_GLASS -> AppGlassScreen(
@@ -198,6 +200,7 @@ private fun MainShell(
                         scope.launch { repository.setProfileOverride(profile) }
                     },
                     onTuningChange = { tuning -> scope.launch { repository.setTuning(tuning) } },
+                    onPresetChange = { preset -> scope.launch { repository.setPreset(preset) } },
                     onExcludedChange = { packageName, excluded ->
                         scope.launch {
                             val next = settings.appGlass.excludedPackages.toMutableSet()

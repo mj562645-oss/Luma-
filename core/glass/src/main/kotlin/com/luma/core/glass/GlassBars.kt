@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.luma.core.design.LumaShapes
 import com.luma.core.design.LumaSpacing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +34,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.remember
 import com.luma.core.design.LumaMotion
+import com.luma.core.design.LocalMotionProfile
 
 /**
  * Floating glass toolbar: navigation glyph, single-line title, trailing actions.
@@ -134,15 +134,16 @@ private fun GlassNavigationCell(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val motion = LocalMotionProfile.current
     val pressed by interactionSource.collectIsPressedAsState()
     val lensProgress by animateFloatAsState(
         targetValue = if (item.selected) 1f else 0f,
-        animationSpec = tween(durationMillis = LumaMotion.DurationMedium, easing = LumaMotion.Standard),
+        animationSpec = motion.spec(LumaMotion.DurationMedium),
         label = "lensProgress",
     )
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = tween(durationMillis = LumaMotion.DurationShort, easing = LumaMotion.Standard),
+        animationSpec = motion.spec(LumaMotion.DurationShort),
         label = "navPressScale",
     )
     val tint = if (item.selected) accent else contentColor.copy(alpha = 0.72f)

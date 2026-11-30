@@ -1,5 +1,6 @@
 package com.luma.core.preferences
 
+import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,8 @@ interface LumaSettingsRepository {
     suspend fun setProfileOverride(profile: RenderingProfile?)
 
     suspend fun setTuning(tuning: GlassTuning)
+
+    suspend fun setPreset(preset: GlassPreset)
 
     suspend fun setExcludedPackages(packages: Set<String>)
 

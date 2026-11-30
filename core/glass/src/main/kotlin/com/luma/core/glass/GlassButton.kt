@@ -134,3 +134,39 @@ fun GlassIconContainer(
         }
     }
 }
+
+/**
+ * Low-emphasis glass action: accent-coloured label on the surface it sits on, no pill of
+ * its own. Used for dialog buttons and notification actions, where a full [GlassButton]
+ * per action would shout over the content.
+ *
+ * Same 48dp minimum touch target and `Role.Button` semantics as every other Luma control.
+ */
+@Composable
+fun GlassTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Row(
+        modifier
+            .clip(LumaShapes.small)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .glassPressFeedback(interactionSource = interactionSource, enabled = enabled)
+            .defaultMinSize(minHeight = LumaSpacing.TouchTarget)
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}

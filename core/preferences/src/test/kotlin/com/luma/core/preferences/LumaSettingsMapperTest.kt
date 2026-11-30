@@ -1,6 +1,7 @@
 package com.luma.core.preferences
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
 import org.junit.Assert.assertEquals
@@ -28,6 +29,7 @@ class LumaSettingsMapperTest {
             appGlass = AppGlassSettings(
                 enabled = false,
                 profileOverride = RenderingProfile.ULTRA,
+                preset = GlassPreset.FROSTED,
                 tuning = GlassTuning(
                     intensity = 0.9f,
                     blur = 0.1f,
@@ -105,5 +107,70 @@ class LumaSettingsMapperTest {
         val preferences = LumaSettingsMapper.toPreferences(LumaSettings())
 
         assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, preferences[LumaSettingsKeys.SCHEMA_VERSION])
+    }
+
+    // ---- Material presets (schema v2) ----
+
+    @Test
+    fun `default preset is regular and round trips by name`() {
+        assertEquals(GlassPreset.REGULAR, LumaSettingsMapper.fromPreferences(mutablePreferencesOf()).appGlass.preset)
+
+        val preferences = LumaSettingsMapper.toPreferences(LumaSettings(appGlass = AppGlassSettings(preset = GlassPreset.PROMINENT)))
+        assertEquals("PROMINENT", preferences[LumaSettingsKeys.APP_GLASS_PRESET])
+        assertEquals(
+            GlassPreset.PROMINENT,
+            LumaSettingsMapper.fromPreferences(preferences).appGlass.preset,
+        )
+    }
+
+    @Test
+    fun `a schema v1 document without a preset key reads as regular`() {
+        val v1 = mutablePreferencesOf(
+            LumaSettingsKeys.SCHEMA_VERSION to 1,
+            LumaSettingsKeys.APP_GLASS_ENABLED to true,
+            LumaSettingsKeys.GLASS_BLUR to 0.9f,
+        )
+
+        val settings = LumaSettingsMapper.fromPreferences(v1)
+
+        assertEquals(1, settings.schemaVersion)
+        assertEquals(GlassPreset.REGULAR, settings.appGlass.preset)
+        assertEquals(0.9f, settings.appGlass.tuning.blur, 0.0001f)
+    }
+
+    @Test
+    fun `writing a v1 document upgrades the stored schema version`() {
+        val v1 = mutablePreferencesOf(LumaSettingsKeys.SCHEMA_VERSION to 1)
+        val upgraded = LumaSettingsMapper.toPreferences(LumaSettingsMapper.fromPreferences(v1))
+
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, upgraded[LumaSettingsKeys.SCHEMA_VERSION])
+        assertEquals("REGULAR", upgraded[LumaSettingsKeys.APP_GLASS_PRESET])
+    }
+
+    @Test
+    fun `unknown preset name degrades to regular instead of crashing`() {
+        val preferences = mutablePreferencesOf(LumaSettingsKeys.APP_GLASS_PRESET to "CRYSTAL")
+
+        assertEquals(GlassPreset.REGULAR, LumaSettingsMapper.fromPreferences(preferences).appGlass.preset)
+    }
+
+    @Test
+    fun `effective tuning applies the preset on top of the dials when enabled`() {
+        val settings = AppGlassSettings(preset = GlassPreset.CLEAR, tuning = GlassTuning.DEFAULT)
+
+        assertEquals(GlassPreset.CLEAR.apply(GlassTuning.DEFAULT), settings.effectiveTuning())
+    }
+
+    @Test
+    fun `effective tuning is a flat panel when app glass is off whatever the preset`() {
+        val settings = AppGlassSettings(enabled = false, preset = GlassPreset.PROMINENT)
+
+        assertEquals(GlassTuning.DISABLED, settings.effectiveTuning())
+        assertTrue(settings.effectiveTuning().isEffectivelyDisabled)
+    }
+
+    @Test
+    fun `regular preset leaves the dials untouched`() {
+        assertEquals(GlassTuning.DEFAULT, AppGlassSettings().effectiveTuning())
     }
 }
