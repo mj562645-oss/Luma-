@@ -1,0 +1,41 @@
+package com.luma.core.preferences
+
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+
+/**
+ * Every DataStore key Luma OS writes.
+ *
+ * Keys live in one object so a rename is a single, greppable change and so the
+ * mapping code cannot silently invent a new key that nothing else reads.
+ */
+internal object LumaSettingsKeys {
+    val SCHEMA_VERSION: Preferences.Key<Int> = intPreferencesKey("schema_version")
+
+    // App Glass
+    val APP_GLASS_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("app_glass_enabled")
+    val APP_GLASS_PROFILE: Preferences.Key<String> = stringPreferencesKey("app_glass_profile")
+    val GLASS_INTENSITY: Preferences.Key<Float> = floatPreferencesKey("glass_intensity")
+    val GLASS_BLUR: Preferences.Key<Float> = floatPreferencesKey("glass_blur")
+    val GLASS_TRANSPARENCY: Preferences.Key<Float> = floatPreferencesKey("glass_transparency")
+    val GLASS_REFRACTION: Preferences.Key<Float> = floatPreferencesKey("glass_refraction")
+    val GLASS_EDGE_HIGHLIGHTS: Preferences.Key<Float> = floatPreferencesKey("glass_edge_highlights")
+    val GLASS_DYNAMIC_TINT: Preferences.Key<Float> = floatPreferencesKey("glass_dynamic_tint")
+    val APP_GLASS_EXCLUDED_PACKAGES: Preferences.Key<Set<String>> =
+        stringSetPreferencesKey("app_glass_excluded_packages")
+
+    // Appearance
+    val THEME_MODE: Preferences.Key<String> = stringPreferencesKey("theme_mode")
+    val DYNAMIC_COLOR: Preferences.Key<Boolean> = booleanPreferencesKey("dynamic_color")
+
+    // Onboarding
+    val ONBOARDING_COMPLETED: Preferences.Key<Boolean> = booleanPreferencesKey("onboarding_completed")
+    val ONBOARDING_VERSION: Preferences.Key<Int> = intPreferencesKey("onboarding_version")
+
+    /** Marker for "follow the device recommendation" rather than a pinned profile. */
+    const val PROFILE_AUTO = "AUTO"
+}

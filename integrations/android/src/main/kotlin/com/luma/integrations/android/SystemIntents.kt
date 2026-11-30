@@ -1,0 +1,94 @@
+package com.luma.integrations.android
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import com.luma.core.actions.SettingsDestination
+import com.luma.core.common.result.AppError
+import com.luma.core.common.result.AppResult
+import com.luma.core.permissions.PermissionId
+
+/**
+ * System intents Luma OS opens when a privileged operation is unavailable.
+ *
+ * This is the honest fallback the product rules require: when Android will not let Luma
+ * change something, Luma takes the user to the screen that can. It never reports the
+ * setting as changed.
+ */
+object SystemIntents {
+
+    /** Returns an intent for a Luma/system settings destination, or a failure when none exists. */
+    fun forDestination(context: Context, destination: SettingsDestination): AppResult<Intent> {
+        val intent = when (destination) {
+            SettingsDestination.SYSTEM_SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+            SettingsDestination.SYSTEM_DISPLAY -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            SettingsDestination.SYSTEM_SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            SettingsDestination.SYSTEM_BATTERY -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            SettingsDestination.ABOUT -> Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)
+            // Luma's own screens are in-app routes; there is no system intent for them.
+            SettingsDestination.APP_GLASS,
+            SettingsDestination.APPEARANCE,
+            SettingsDestination.PERMISSIONS,
+            SettingsDestination.DEVICE,
+            -> return AppResult.failure(
+                AppError.UnsupportedCapability("No system screen for $destination"),
+            )
+        }
+        return if (intent.resolveActivity(context.packageManager) != null) {
+            AppResult.ok(intent)
+        } else {
+            AppResult.failure(AppError.UnsupportedCapability("No settings screen available"))
+        }
+    }
+
+    /** Opens a settings destination, adding `FLAG_ACTIVITY_NEW_TASK` for non-Activity callers. */
+    fun launch(context: Context, destination: SettingsDestination): AppResult<Unit> =
+        forDestination(context, destination).map { intent ->
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+    /**
+     * Opens the system Settings screen that can grant [permissionId].
+     *
+     * Only [PermissionId]s whose [PermissionId.settingsAction] is non-null can be opened
+     * this way; a runtime permission (camera, notifications) must be requested through the
+     * platform dialog by the calling Activity instead, and this reports that honestly.
+     */
+    fun openPermissionScreen(context: Context, permissionId: PermissionId): AppResult<Unit> {
+        val action = permissionId.settingsAction
+            ?: return AppResult.failure(
+                AppError.UnsupportedCapability(
+                    "${permissionId.name} is granted through the runtime permission dialog",
+                ),
+            )
+
+        val intent = Intent(action).apply {
+            // The special-access screens scope themselves to a package URI where supported.
+            when (permissionId) {
+                PermissionId.DISPLAY_OVER_OTHER_APPS,
+                PermissionId.WRITE_SYSTEM_SETTINGS,
+                PermissionId.IGNORE_BATTERY_OPTIMIZATIONS,
+                PermissionId.SCHEDULE_EXACT_ALARM,
+                -> data = Uri.parse("package:${context.packageName}")
+
+                else -> Unit
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        val resolved = runCatching { intent.resolveActivity(context.packageManager) }.getOrNull()
+        if (resolved == null) {
+            return AppResult.failure(
+                AppError.UnsupportedCapability("No settings screen for ${permissionId.name}"),
+            )
+        }
+
+        return runCatching {
+            context.startActivity(intent)
+            AppResult.ok(Unit)
+        }.getOrElse { error ->
+            AppResult.failure(AppError.Io("Could not open settings", error))
+        }
+    }
+}

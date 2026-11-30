@@ -1,0 +1,41 @@
+package com.luma.core.preferences
+
+import com.luma.core.glass.capabilities.GlassTuning
+import com.luma.core.glass.capabilities.RenderingProfile
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Read/write access to Luma OS settings.
+ *
+ * Deliberately a single aggregate document rather than one repository per setting:
+ * the settings screen, the glass scene and the assistant all need a consistent
+ * snapshot, and a single [Flow] makes stale-mix bugs impossible.
+ */
+interface LumaSettingsRepository {
+
+    /** Emits the current settings, then again after every write. Never fails. */
+    val settings: Flow<LumaSettings>
+
+    /** One-shot read, for call sites that are already in a coroutine. */
+    suspend fun current(): LumaSettings
+
+    suspend fun updateAppGlass(transform: (AppGlassSettings) -> AppGlassSettings)
+
+    suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings)
+
+    suspend fun updateOnboarding(transform: (OnboardingState) -> OnboardingState)
+
+    suspend fun setAppGlassEnabled(enabled: Boolean)
+
+    suspend fun setProfileOverride(profile: RenderingProfile?)
+
+    suspend fun setTuning(tuning: GlassTuning)
+
+    suspend fun setExcludedPackages(packages: Set<String>)
+
+    suspend fun setThemeMode(mode: ThemeMode)
+
+    suspend fun setDynamicColor(enabled: Boolean)
+
+    suspend fun setOnboardingCompleted(completed: Boolean)
+}

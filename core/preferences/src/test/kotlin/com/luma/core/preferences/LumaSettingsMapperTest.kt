@@ -1,0 +1,109 @@
+package com.luma.core.preferences
+
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.luma.core.glass.capabilities.GlassTuning
+import com.luma.core.glass.capabilities.RenderingProfile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LumaSettingsMapperTest {
+
+    @Test
+    fun `empty preferences map to defaults`() {
+        val settings = LumaSettingsMapper.fromPreferences(mutablePreferencesOf())
+
+        assertEquals(LumaSettings(), settings)
+        assertTrue(settings.appGlass.enabled)
+        assertNull(settings.appGlass.profileOverride)
+        assertEquals(ThemeMode.SYSTEM, settings.appearance.themeMode)
+        assertFalse(settings.onboarding.completed)
+    }
+
+    @Test
+    fun `round trip preserves every field`() {
+        val original = LumaSettings(
+            appGlass = AppGlassSettings(
+                enabled = false,
+                profileOverride = RenderingProfile.ULTRA,
+                tuning = GlassTuning(
+                    intensity = 0.9f,
+                    blur = 0.1f,
+                    transparency = 0.7f,
+                    refraction = 0.25f,
+                    edgeHighlights = 0.4f,
+                    dynamicTint = 0.85f,
+                ),
+                excludedPackages = setOf("com.example.one", "com.example.two"),
+            ),
+            appearance = AppearanceSettings(themeMode = ThemeMode.DARK, dynamicColor = false),
+            onboarding = OnboardingState(completed = true, completedVersion = 3),
+        )
+
+        val restored = LumaSettingsMapper.fromPreferences(
+            LumaSettingsMapper.toPreferences(original),
+        )
+
+        assertEquals(original, restored)
+    }
+
+    @Test
+    fun `unknown profile name degrades to auto instead of crashing`() {
+        val preferences = mutablePreferencesOf(
+            LumaSettingsKeys.APP_GLASS_PROFILE to "TURBO",
+        )
+
+        val settings = LumaSettingsMapper.fromPreferences(preferences)
+
+        assertNull(settings.appGlass.profileOverride)
+    }
+
+    @Test
+    fun `profile auto marker maps to a null override`() {
+        val preferences = mutablePreferencesOf(
+            LumaSettingsKeys.APP_GLASS_PROFILE to LumaSettingsKeys.PROFILE_AUTO,
+        )
+
+        assertNull(LumaSettingsMapper.fromPreferences(preferences).appGlass.profileOverride)
+    }
+
+    @Test
+    fun `unknown theme mode degrades to system`() {
+        val preferences = mutablePreferencesOf(LumaSettingsKeys.THEME_MODE to "OLED")
+
+        assertEquals(ThemeMode.SYSTEM, LumaSettingsMapper.fromPreferences(preferences).appearance.themeMode)
+    }
+
+    @Test
+    fun `out of range glass dials are clamped on read`() {
+        val preferences = mutablePreferencesOf(
+            LumaSettingsKeys.GLASS_INTENSITY to 5f,
+            LumaSettingsKeys.GLASS_BLUR to -3f,
+            LumaSettingsKeys.GLASS_TRANSPARENCY to 12f,
+        )
+
+        val tuning = LumaSettingsMapper.fromPreferences(preferences).appGlass.tuning
+
+        assertEquals(1f, tuning.intensity, 0.0001f)
+        assertEquals(0f, tuning.blur, 0.0001f)
+        assertEquals(0.8f, tuning.transparency, 0.0001f)
+    }
+
+    @Test
+    fun `future schema version is not misread as current`() {
+        val preferences = mutablePreferencesOf(LumaSettingsKeys.SCHEMA_VERSION to 99)
+
+        val settings = LumaSettingsMapper.fromPreferences(preferences)
+
+        assertTrue(settings.schemaVersion <= LumaSettings.CURRENT_SCHEMA_VERSION)
+    }
+
+    @Test
+    fun `toPreferences writes the schema version marker`() {
+        val preferences = LumaSettingsMapper.toPreferences(LumaSettings())
+
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, preferences[LumaSettingsKeys.SCHEMA_VERSION])
+    }
+}

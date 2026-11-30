@@ -1,0 +1,46 @@
+package com.luma.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.luma.core.database.entity.HomeItemEntity
+import com.luma.core.database.entity.HomeLayoutEntity
+import com.luma.core.database.entity.WidgetConfigurationEntity
+import kotlinx.coroutines.flow.Flow
+
+/** Home / launcher domain. Consumed by :features:launcher and :features:widgets (Phase 4). */
+@Dao
+interface HomeDao {
+
+    @Query("SELECT * FROM home_layouts ORDER BY sortOrder ASC")
+    fun observeLayouts(): Flow<List<HomeLayoutEntity>>
+
+    @Query("SELECT * FROM home_layouts WHERE isDefault = 1 LIMIT 1")
+    suspend fun getDefaultLayout(): HomeLayoutEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLayout(layout: HomeLayoutEntity): Long
+
+    @Query("SELECT * FROM home_items WHERE layoutId = :layoutId ORDER BY sortOrder ASC")
+    fun observeItems(layoutId: String): Flow<List<HomeItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertItems(items: List<HomeItemEntity>)
+
+    @Query("DELETE FROM home_items WHERE layoutId = :layoutId")
+    suspend fun clearItems(layoutId: String): Int
+
+    @Update
+    suspend fun updateItem(item: HomeItemEntity)
+
+    @Query("SELECT * FROM widget_configurations ORDER BY updatedAt DESC")
+    fun observeWidgetConfigurations(): Flow<List<WidgetConfigurationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWidgetConfiguration(configuration: WidgetConfigurationEntity)
+
+    @Query("DELETE FROM widget_configurations WHERE id = :id")
+    suspend fun deleteWidgetConfiguration(id: String): Int
+}

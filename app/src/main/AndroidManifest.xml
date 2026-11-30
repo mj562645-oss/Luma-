@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Required to bind Luma Assistant's protected service. It is a signature-level
+      permission declared by the assistant APK; if the assistant is not installed, or is
+      signed with a different certificate, binding simply fails and Luma OS reports the
+      assistant as unavailable.
+    -->
+    <uses-permission android:name="com.luma.assistant.permission.BIND_ASSISTANT_SERVICE" />
+
+    <!-- Package visibility for API 30+: Luma OS binds the assistant by explicit component. -->
+    <queries>
+        <package android:name="com.luma.assistant" />
+    </queries>
+
+    <!--
+      Deliberately absent from this manifest: SYSTEM_ALERT_WINDOW, BIND_ACCESSIBILITY_SERVICE,
+      RECORD_AUDIO, INTERNET and WAKE_LOCK. Luma OS requests a permission only when the
+      feature that needs it is actually used, from the screen that needs it — and Phase 1
+      uses none of them.
+    -->
+
+    <application
+        android:name=".LumaApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Luma">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

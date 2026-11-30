@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background shown before the first Compose frame. Matches the dark ink so
+         launching Luma OS never flashes white on a dark device. -->
+    <color name="luma_window_background">#FF0B0D12</color>
+    <color name="ic_launcher_background">#FF10131C</color>
+</resources>

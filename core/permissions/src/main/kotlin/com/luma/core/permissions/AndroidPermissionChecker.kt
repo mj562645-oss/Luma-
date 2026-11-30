@@ -1,0 +1,127 @@
+package com.luma.core.permissions
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+
+/** Reads the real grant state of a [PermissionId]. Implemented once, in [AndroidPermissionChecker]. */
+interface PermissionChecker {
+    fun check(id: PermissionId): PermissionState
+
+    /** Checks every permission Luma knows about; used by the permissions settings screen. */
+    fun checkAll(): List<PermissionState> = PermissionId.entries.map(::check)
+}
+
+/**
+ * Production [PermissionChecker] using only documented Android APIs.
+ *
+ * Nothing here attempts to work around a denial. When a permission is unavailable the
+ * answer is [PermissionStatus.UNAVAILABLE] and the corresponding UI offers the real
+ * system Settings screen or nothing at all.
+ */
+class AndroidPermissionChecker(
+    private val context: Context,
+) : PermissionChecker {
+
+    private val appContext: Context = context.applicationContext
+
+    override fun check(id: PermissionId): PermissionState = when (id) {
+        PermissionId.NOTIFICATION_LISTENER -> PermissionState(
+            id = id,
+            status = if (isNotificationListenerEnabled()) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.DISPLAY_OVER_OTHER_APPS -> PermissionState(
+            id = id,
+            status = if (Settings.canDrawOverlays(appContext)) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.IGNORE_BATTERY_OPTIMIZATIONS -> PermissionState(
+            id = id,
+            status = if (isIgnoringBatteryOptimizations()) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.WRITE_SYSTEM_SETTINGS -> PermissionState(
+            id = id,
+            status = if (Settings.System.canWrite(appContext)) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.SCHEDULE_EXACT_ALARM -> PermissionState(
+            id = id,
+            status = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> PermissionStatus.UNAVAILABLE
+                canScheduleExactAlarms() -> PermissionStatus.GRANTED
+                else -> PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.POST_NOTIFICATIONS -> PermissionState(
+            id = id,
+            status = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> PermissionStatus.NOT_REQUIRED
+                areNotificationsEnabled() -> PermissionStatus.GRANTED
+                else -> PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.CAMERA -> runtimePermission(Manifest.permission.CAMERA)
+    }
+
+    private fun runtimePermission(permission: String): PermissionState {
+        val id = PermissionId.entries.first { it.androidPermission == permission }
+        val granted = ContextCompat.checkSelfPermission(appContext, permission) ==
+            PackageManager.PERMISSION_GRANTED
+        return PermissionState(
+            id = id,
+            status = if (granted) PermissionStatus.GRANTED else PermissionStatus.DENIED,
+        )
+    }
+
+    private fun isNotificationListenerEnabled(): Boolean {
+        val enabled = NotificationManagerCompat.getEnabledListenerPackages(appContext)
+        if (appContext.packageName in enabled) return true
+        // Some OEMs only list the enabled ComponentName, so check the flattened form too.
+        val component = ComponentName(appContext, appContext.packageName)
+        return enabled.any { it == component.flattenToString() }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val powerManager = appContext.getSystemService(PowerManager::class.java) ?: return false
+        return runCatching {
+            powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
+        }.getOrDefault(false)
+    }
+
+    private fun canScheduleExactAlarms(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val alarmManager = appContext.getSystemService(AlarmManager::class.java) ?: return false
+        return runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+    }
+
+    private fun areNotificationsEnabled(): Boolean =
+        runCatching { NotificationManagerCompat.from(appContext).areNotificationsEnabled() }
+            .getOrDefault(false)
+}

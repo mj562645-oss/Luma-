@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud backup for Android 11 and lower. Keystore-backed secrets are never included. -->
+<full-backup-content>
+    <include domain="file" path="datastore/luma_settings.preferences_pb" />
+    <include domain="database" path="luma-os.db" />
+    <exclude domain="sharedpref" path="luma_secure_store.xml" />
+</full-backup-content>

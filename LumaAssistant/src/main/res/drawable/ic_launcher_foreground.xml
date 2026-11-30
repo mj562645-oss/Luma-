@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A glass lens: a translucent rounded well with a bright specular dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M32,28 h44 a12,12 0 0 1 12,12 v28 a12,12 0 0 1 -12,12 h-44 a12,12 0 0 1 -12,-12 v-28 a12,12 0 0 1 12,-12 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,42 a12,12 0 1 0 0.01,0 z" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M28,30 h52 a8,8 0 0 1 8,8 v4 h-68 v-4 a8,8 0 0 1 8,-8 z" />
+</vector>
