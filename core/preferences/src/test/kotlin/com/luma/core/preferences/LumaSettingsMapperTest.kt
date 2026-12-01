@@ -39,6 +39,8 @@ class LumaSettingsMapperTest {
                     dynamicTint = 0.85f,
                 ),
                 excludedPackages = setOf("com.example.one", "com.example.two"),
+                floatingControlsEnabled = true,
+                perAppPresets = mapOf("com.example.reader" to GlassPreset.PROMINENT),
             ),
             appearance = AppearanceSettings(themeMode = ThemeMode.DARK, dynamicColor = false),
             onboarding = OnboardingState(completed = true, completedVersion = 3),
@@ -152,6 +154,59 @@ class LumaSettingsMapperTest {
         val preferences = mutablePreferencesOf(LumaSettingsKeys.APP_GLASS_PRESET to "CRYSTAL")
 
         assertEquals(GlassPreset.REGULAR, LumaSettingsMapper.fromPreferences(preferences).appGlass.preset)
+    }
+
+    @Test
+    fun `a schema v2 document without the phase 3 keys reads as floating controls off`() {
+        val v2 = mutablePreferencesOf(
+            LumaSettingsKeys.SCHEMA_VERSION to 2,
+            LumaSettingsKeys.APP_GLASS_PRESET to "CLEAR",
+        )
+
+        val appGlass = LumaSettingsMapper.fromPreferences(v2).appGlass
+
+        assertEquals(2, LumaSettingsMapper.fromPreferences(v2).schemaVersion)
+        assertFalse(appGlass.floatingControlsEnabled)
+        assertTrue(appGlass.perAppPresets.isEmpty())
+        assertEquals(GlassPreset.CLEAR, appGlass.preset)
+    }
+
+    @Test
+    fun `per app presets round trip by name`() {
+        val preferences = LumaSettingsMapper.toPreferences(
+            LumaSettings(appGlass = AppGlassSettings(perAppPresets = mapOf("com.example.reader" to GlassPreset.PROMINENT))),
+        )
+
+        assertEquals(setOf("com.example.reader=PROMINENT"), preferences[LumaSettingsKeys.APP_GLASS_PER_APP_PRESETS])
+        val restored = LumaSettingsMapper.fromPreferences(preferences).appGlass.perAppPresets
+        assertEquals(mapOf("com.example.reader" to GlassPreset.PROMINENT), restored)
+    }
+
+    @Test
+    fun `malformed per app preset entries are dropped instead of crashing`() {
+        val entries = setOf(
+            "com.example.ok=CLEAR",
+            "com.example.unknown=CRYSTAL",
+            "no-delimiter",
+            "=PROMINENT",
+            "com.example.empty=",
+        )
+
+        val decoded = LumaSettingsMapper.decodePerAppPresets(entries)
+
+        assertEquals(mapOf("com.example.ok" to GlassPreset.CLEAR), decoded)
+        assertTrue(LumaSettingsMapper.decodePerAppPresets(null).isEmpty())
+        assertTrue(LumaSettingsMapper.decodePerAppPresets(emptySet()).isEmpty())
+    }
+
+    @Test
+    fun `writing a v2 document upgrades the stored schema version and writes the phase 3 defaults`() {
+        val v2 = mutablePreferencesOf(LumaSettingsKeys.SCHEMA_VERSION to 2)
+        val upgraded = LumaSettingsMapper.toPreferences(LumaSettingsMapper.fromPreferences(v2))
+
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, upgraded[LumaSettingsKeys.SCHEMA_VERSION])
+        assertEquals(false, upgraded[LumaSettingsKeys.APP_GLASS_FLOATING_CONTROLS])
+        assertEquals(emptySet<String>(), upgraded[LumaSettingsKeys.APP_GLASS_PER_APP_PRESETS])
     }
 
     @Test

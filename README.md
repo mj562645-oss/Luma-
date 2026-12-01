@@ -17,19 +17,19 @@ over a versioned, allowlisted IPC contract.
 | JDK | 17 |
 | Build | Gradle Kotlin DSL, version catalog, Gradle 8.14.3 wrapper |
 | Persistence | Room (structured) + DataStore (preferences) + Android Keystore (secrets) |
-| Modules | 33 |
+| Modules | 34 |
 
 ---
 
 ## Status: what is actually built
 
-Phases 1 (Foundation) and 2 (Visual System) are implemented. Later phases are
-**scaffolded, not faked**: the Gradle wiring, namespace and self-describing module
-descriptor exist, and nothing pretends to work.
+Phases 1 (Foundation), 2 (Visual System) and 3 (Glass Layer) are implemented. Later
+phases are **scaffolded, not faked**: the Gradle wiring, namespace and self-describing
+module descriptor exist, and nothing pretends to work.
 
 | Deliverable | State |
 |---|---|
-| Project + module architecture (33 modules) | ✅ Implemented |
+| Project + module architecture (34 modules) | ✅ Implemented |
 | Gradle configuration, version catalog, wrapper | ✅ Implemented |
 | Application + feature manifests | ✅ Implemented |
 | Room database (13 entities, 4 DAO groups, migration planner) | ✅ Implemented |
@@ -45,17 +45,25 @@ descriptor exist, and nothing pretends to work.
 | **Phase 2** — `GlassDialog`, `GlassBottomSheet`, `GlassSwitch`, `GlassNotification`, `GlassWidget` | ✅ Implemented |
 | **Phase 2** — animated material transition (dials, presets, profile changes glide; snaps when animations are off) | ✅ Implemented |
 | **Phase 2** — backdrop recorded once per scene into a `GraphicsLayer` (was: re-drawn per surface) | ✅ Implemented |
+| **Phase 3** — Glass Layer policy (`core:glass-layer`): visibility precedence, overlay material, polling budget — pure, unit-tested | ✅ Implemented |
+| **Phase 3** — compatibility registry + per-app mode, App Glass settings screen with live status, permission shortcuts and a faithful preview (`features:app-glass`) | ✅ Implemented |
+| **Phase 3** — Luma's own floating glass controls in a `TYPE_APPLICATION_OVERLAY` window: draggable bubble → panel, Luma-owned actions only, never touch-modal or focusable (`integrations:overlay`) | ✅ Implemented — needs "Display over other apps"; Usage access optional |
+| **Phase 3** — foreground-app tracker via Usage Stats, hidden over Luma / launchers / keyboards / excluded apps (`integrations:android`, `integrations:overlay`) | ✅ Implemented |
+| **Phase 3** — settings v3: floating-controls switch (off by default) + per-app preset overrides (`core:preferences`) | ✅ Implemented |
+| **Phase 3** — fix: blur dial at 0 now yields no backdrop pass (was floored to the profile minimum) | ✅ Implemented |
 | Demonstration screens (onboarding, Glass Playground, App Glass, About) — every control wired | ✅ Implemented |
 | Unit tests (pure decision logic) | ✅ Implemented |
 | Instrumentation test (on-device glass rendering) | ✅ Written — needs an emulator |
 | GitHub Actions CI | ✅ Implemented |
 | Luma Assistant IPC contract + separate APK | ✅ Contract implemented, service skeletoned |
 | Launcher, Control Center, Notifications, Keyboard, Widgets, Gestures, Ambient | ⬜ Scaffolded (Phase 4–5) |
-| Luma Glass Layer (App Glass compatibility + overlays) | ⬜ Scaffolded (Phase 3) — scanner + settings UI exist |
-| Privileged SystemUI integration | ⬜ Scaffolded (Phase 7) |
+| Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Scaffolded (Phase 7) — needs a privileged position; kept out of the ordinary APK |
+| Restyling a third-party app's own UI | — | Not possible without that app integrating the Luma SDK; never claimed. See `docs/GLASS_LAYER.md` |
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layering rules and
-[`docs/GLASS_ENGINE.md`](docs/GLASS_ENGINE.md) for how the material actually renders.
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layering rules,
+[`docs/GLASS_ENGINE.md`](docs/GLASS_ENGINE.md) for how the material actually renders,
+and [`docs/GLASS_LAYER.md`](docs/GLASS_LAYER.md) for what the Glass Layer can and cannot
+do on an ordinary APK.
 
 ---
 
@@ -118,6 +126,41 @@ machine satisfy this automatically.
    `GraphicsLayer`; surfaces `drawLayer` it. Cost per surface no longer scales with
    wallpaper complexity, and nothing re-records because a sibling redrew.
 
+### What the Phase 3 build adds
+
+1. **A Glass Layer that tells the truth.** Three support tiers assigned from public
+   `PackageManager` data only (`GlassLayerContract`): apps that embed the Luma glass
+   components (`NATIVE_INTEGRATION`), apps with a launcher activity
+   (`PARTIAL_COMPATIBILITY` — meaning *only* "Luma's own floating controls may appear
+   over it"), and everything else (`UNSUPPORTED`). No app's UI is restyled, read or
+   intercepted; the settings screen says so.
+2. **Luma's own floating glass controls.** One `TYPE_APPLICATION_OVERLAY` window,
+   exactly the size of a 56 dp bubble that expands into a 296 dp panel: Open Luma,
+   Prominent here (per-app preset), Hide over this app, Turn off. `WRAP_CONTENT`,
+   `FLAG_NOT_TOUCH_MODAL`, `FLAG_NOT_FOCUSABLE` — touches outside it pass through, the
+   app below keeps focus and Back. Compose in that window gets its lifecycle and
+   saved-state owners from `OverlayViewTreeOwners`. No service, no wakelock.
+3. **Policy before Android.** `OverlayVisibilityPolicy` (switch → permission → Luma in
+   front → launcher/keyboard → excluded → show), `OverlayMaterialPolicy` (blur forced
+   to 0, transparency capped, `FlatGlassRenderer`), `OverlayPollingPolicy` (foreground
+   polled only while shown *and* consequential: 2 s, 6 s on battery saver, otherwise
+   none) are pure and unit-tested; `GlassLayerCoordinator` only feeds them inputs.
+4. **Honest foreground detection.** `PACKAGE_USAGE_STATS` (Usage access) is optional and
+   explained; without it the panel says it does not know the app and disables the two
+   app-specific actions. `queryEvents` (not `queryEventsForSelf`, which returns only
+   Luma's own events) reduced by `ForegroundEventReducer` to the newest foreground
+   package in a 15 s window. Event types and package names only.
+5. **Settings v3.** `floatingControlsEnabled` (default off) and `perAppPresets`
+   (`package → preset`, malformed entries dropped on read); a v1/v2 document reads as
+   off/empty and is rewritten as v3. The App Glass screen moved to `features:app-glass`
+   (feature modules never depend on each other) and shows the live status sentence from
+   the policy, the permission shortcuts, a preview rendered with the real overlay
+   material, and one mode chip per app from `AppGlassRegistry`.
+6. **Glass Engine fix.** A blur dial at exactly 0 now produces *no* backdrop pass —
+   previously `blurRadiusFor(0)` floored to the profile minimum (8 px on BALANCED),
+   contradicting the documented rule; `GlassMaterialMathTest` pins both zero and the
+   `[min, max]` range for non-zero requests.
+
 ---
 
 ## Repository layout
@@ -135,11 +178,12 @@ LumaOS/
 │   ├── design/             # Shape / spacing / palette tokens, backdrop, motion policy (MotionProfile)
 │   ├── glass-capabilities/ # Compose-free glass contracts: profiles, specs, tuning, presets
 │   ├── glass/              # Glass Engine: material model + animation, GlassScene, GlassSurface, all glass components
+│   ├── glass-layer/        # Glass Layer policy: support tiers, overlay visibility / material / polling, foreground reducer
 │   ├── glass-renderer/     # RenderEffect backdrop-blur renderer
 │   ├── theme/              # Material 3 theme
 │   └── actions/            # Allowlisted action model + confirmation policy
-├── features/               # onboarding, home, customization (implemented) + 8 scaffolded
-├── integrations/           # android (implemented) + 6 scaffolded
+├── features/               # onboarding, home, customization, app-glass (implemented) + 7 scaffolded
+├── integrations/           # android, overlay (implemented) + 5 scaffolded
 ├── assistant/contract/     # Versioned IPC contract, validator, codec
 ├── LumaAssistant/          # Separate assistant APK
 ├── build-logic/            # Reserved for convention plugins (see its README)
@@ -157,8 +201,12 @@ LumaOS/
   system Settings screen that can grant it.
 - **No accessibility-service exploitation.** `PermissionId` contains no accessibility
   entry at all, and a unit test asserts that stays true.
-- **No screen capture or input interception** of other apps. The App Glass compatibility
-  layer can only draw Luma's own floating controls and style apps that integrate the SDK.
+- **No screen capture or input interception** of other apps. The Glass Layer can only
+  draw Luma's own floating controls (a touch-modal-free, focus-free window exactly their
+  size) and recognise apps that integrate the SDK. `SYSTEM_ALERT_WINDOW` is declared for
+  exactly that window and `PACKAGE_USAGE_STATS` (optional) for "which app is in front?";
+  nothing else was added — still no accessibility service, `INTERNET`, `WAKE_LOCK` or
+  `FOREGROUND_SERVICE`.
 - **No idle background work.** Nothing animates or re-renders while the user is not
   interacting; the backdrop is procedural and static.
 - **No network access** in Phase 1. `app` and `LumaAssistant` declare no `INTERNET`

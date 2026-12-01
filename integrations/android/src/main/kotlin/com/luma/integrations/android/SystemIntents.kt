@@ -70,6 +70,7 @@ object SystemIntents {
                 PermissionId.WRITE_SYSTEM_SETTINGS,
                 PermissionId.IGNORE_BATTERY_OPTIMIZATIONS,
                 PermissionId.SCHEDULE_EXACT_ALARM,
+                PermissionId.PACKAGE_USAGE_STATS,
                 -> data = Uri.parse("package:${context.packageName}")
 
                 else -> Unit

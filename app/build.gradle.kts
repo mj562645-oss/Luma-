@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":core:glass-capabilities"))
     implementation(project(":core:glass-renderer"))
     implementation(project(":core:glass"))
+    implementation(project(":core:glass-layer"))
     implementation(project(":core:theme"))
     implementation(project(":core:actions"))
 

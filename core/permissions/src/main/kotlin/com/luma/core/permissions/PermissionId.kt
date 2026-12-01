@@ -38,6 +38,20 @@ enum class PermissionId(
             "app's interactive controls and never captures screen content.",
     ),
 
+    /**
+     * Learn which app is in front, so the floating controls can hide over apps the user
+     * excluded and apply a per-app preset. Optional: without it the foreground is unknown.
+     */
+    PACKAGE_USAGE_STATS(
+        kind = PermissionKind.SPECIAL_SETTINGS,
+        androidPermission = android.Manifest.permission.PACKAGE_USAGE_STATS,
+        settingsAction = android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS,
+        title = "Usage access",
+        rationale = "Optional. Lets Luma see which app is in front so its floating controls " +
+            "can hide over apps you exclude. Luma reads only the foreground app name, " +
+            "never what you do inside it, and nothing leaves the device.",
+    ),
+
     /** Post Luma's own notifications (Android 13+). */
     POST_NOTIFICATIONS(
         kind = PermissionKind.RUNTIME,

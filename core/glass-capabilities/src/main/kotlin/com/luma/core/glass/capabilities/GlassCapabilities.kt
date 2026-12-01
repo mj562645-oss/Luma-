@@ -1,6 +1,5 @@
 package com.luma.core.glass.capabilities
 
-import com.luma.core.device.DeviceCapabilities
 
 /**
  * The subset of device facts the Glass Engine cares about, already resolved into

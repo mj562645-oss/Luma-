@@ -84,7 +84,9 @@ than a device experiment:
 
 - **Blur is only attempted when the platform can blur and the user asked for some.**
   `supportsBackdropBlur && maxBlurRadiusPx > 0`, and a zero blur dial yields
-  `usesBackdrop == false`.
+  `usesBackdrop == false`. The effective request (`blur × (0.45 + 0.55·intensity)`) maps
+  onto the profile's `[minBlurRadiusPx, maxBlurRadiusPx]` range for any value above zero;
+  exactly zero maps to radius 0, never to the profile's minimum.
 - **Tint alpha is clamped into a legibility band** (`GlassTokens.MinTintAlpha …
   MaxTintAlpha`) across the *entire* dial space — glass can never become fully opaque or
   fully unreadable, whatever the user does.

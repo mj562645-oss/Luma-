@@ -13,8 +13,8 @@ import com.luma.features.widgets.WidgetsModule
 import com.luma.integrations.alarms.AlarmIntegrationModule
 import com.luma.integrations.media.MediaIntegrationModule
 import com.luma.integrations.notifications.NotificationIntegrationModule
-import com.luma.integrations.oem.OemIntegrationModule
 import com.luma.integrations.overlay.OverlayIntegrationModule
+import com.luma.integrations.oem.OemIntegrationModule
 import com.luma.integrations.systemui.SystemUiIntegrationModule
 
 /**
@@ -42,13 +42,15 @@ object ModuleInventory {
         implemented("core:actions", 1, "Allowlisted action model and confirmation policy")
         implemented("features:onboarding", 1, "First-run flow")
         implemented("features:home", 1, "Glass Playground and capability readout")
-        implemented("features:customization", 1, "App Glass settings, permissions and About")
-        implemented("integrations:android", 1, "OEM profiles, system intents, app compatibility scanner")
+        implemented("features:customization", 1, "About and module inventory")
+        implemented("integrations:android", 1, "OEM profiles, system intents, app compatibility scanner, foreground-app tracker")
+        implemented("core:glass-layer", 3, "Glass Layer contracts and policies: overlay visibility, material, polling, foreground reducer")
+        implemented(AppGlassModule)
+        implemented(OverlayIntegrationModule)
         implemented("assistant:contract", 1, "Versioned IPC contract, validator and codec")
         implemented("LumaAssistant", 6, "Separate assistant APK and bound service")
 
         scaffold(LauncherModule)
-        scaffold(AppGlassModule)
         scaffold(ControlCenterModule)
         scaffold(NotificationsModule)
         scaffold(KeyboardModule)
@@ -56,7 +58,6 @@ object ModuleInventory {
         scaffold(GesturesModule)
         scaffold(AmbientModule)
         scaffold(NotificationIntegrationModule)
-        scaffold(OverlayIntegrationModule)
         scaffold(MediaIntegrationModule)
         scaffold(AlarmIntegrationModule)
         scaffold(OemIntegrationModule)
@@ -65,6 +66,18 @@ object ModuleInventory {
 
     private fun MutableList<ModuleInfo>.implemented(name: String, phase: Int, responsibility: String) {
         add(ModuleInfo(name = name, phase = phase, implemented = true, responsibilities = listOf(responsibility)))
+    }
+
+    /** A module that started as a scaffold and now does what its descriptor says. */
+    private fun MutableList<ModuleInfo>.implemented(module: LumaModuleDescriptor) {
+        add(
+            ModuleInfo(
+                name = module.name,
+                phase = module.plannedPhase,
+                implemented = true,
+                responsibilities = module.responsibilities,
+            ),
+        )
     }
 
     private fun MutableList<ModuleInfo>.scaffold(module: LumaModuleDescriptor) {

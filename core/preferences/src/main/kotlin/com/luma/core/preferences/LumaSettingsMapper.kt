@@ -44,6 +44,8 @@ object LumaSettingsMapper {
         val preset = GlassPreset.fromNameOrNull(preferences[LumaSettingsKeys.APP_GLASS_PRESET])
             ?: GlassPreset.REGULAR
 
+        val perAppPresets = decodePerAppPresets(preferences[LumaSettingsKeys.APP_GLASS_PER_APP_PRESETS])
+
         val storedTheme = preferences[LumaSettingsKeys.THEME_MODE]
         val themeMode = ThemeMode.entries.firstOrNull { it.name == storedTheme } ?: ThemeMode.SYSTEM
 
@@ -60,6 +62,10 @@ object LumaSettingsMapper {
                 tuning = tuning,
                 excludedPackages = preferences[LumaSettingsKeys.APP_GLASS_EXCLUDED_PACKAGES]
                     ?: emptySet(),
+                // A v1/v2 document predates both keys and reads as off / empty.
+                floatingControlsEnabled = preferences[LumaSettingsKeys.APP_GLASS_FLOATING_CONTROLS]
+                    ?: false,
+                perAppPresets = perAppPresets,
             ),
             appearance = AppearanceSettings(
                 themeMode = themeMode,
@@ -71,6 +77,24 @@ object LumaSettingsMapper {
             ),
         )
     }
+
+    /**
+     * `package=PRESET` entries → map. Malformed entries (no `=`, empty package, unknown
+     * preset name after an app update) are dropped rather than crashing the settings read.
+     */
+    internal fun decodePerAppPresets(entries: Set<String>?): Map<String, GlassPreset> {
+        if (entries.isNullOrEmpty()) return emptyMap()
+        val result = LinkedHashMap<String, GlassPreset>()
+        for (entry in entries) {
+            val packageName = entry.substringBefore('=', missingDelimiterValue = "")
+            val preset = GlassPreset.fromNameOrNull(entry.substringAfter('=', missingDelimiterValue = ""))
+            if (packageName.isNotBlank() && preset != null) result[packageName] = preset
+        }
+        return result
+    }
+
+    internal fun encodePerAppPresets(presets: Map<String, GlassPreset>): Set<String> =
+        presets.map { (packageName, preset) -> "$packageName=${preset.name}" }.toSet()
 
     fun toPreferences(settings: LumaSettings): Preferences = mutablePreferencesOf().apply {
         // Always written in the current shape: every missing field above was defaulted.
@@ -88,6 +112,8 @@ object LumaSettingsMapper {
         this[LumaSettingsKeys.GLASS_EDGE_HIGHLIGHTS] = tuning.edgeHighlights
         this[LumaSettingsKeys.GLASS_DYNAMIC_TINT] = tuning.dynamicTint
         this[LumaSettingsKeys.APP_GLASS_EXCLUDED_PACKAGES] = settings.appGlass.excludedPackages
+        this[LumaSettingsKeys.APP_GLASS_FLOATING_CONTROLS] = settings.appGlass.floatingControlsEnabled
+        this[LumaSettingsKeys.APP_GLASS_PER_APP_PRESETS] = encodePerAppPresets(settings.appGlass.perAppPresets)
 
         this[LumaSettingsKeys.THEME_MODE] = settings.appearance.themeMode.name
         this[LumaSettingsKeys.DYNAMIC_COLOR] = settings.appearance.dynamicColor

@@ -3,17 +3,21 @@ package com.luma.integrations.overlay
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Overlay**.
+ * Luma OS module — **Overlay** (functional since Phase 3).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * The Glass Layer's Android side: one `TYPE_APPLICATION_OVERLAY` window that hosts
+ * Luma's own floating glass controls ([FloatingControlsWindow]), the
+ * [GlassLayerCoordinator] that drives it from the pure policies in
+ * `:core:glass-layer`, and [UnsupportedAppDetector]. The window is only ever added
+ * while the user has switched floating controls on and `Settings.canDrawOverlays` is
+ * true; it is `FLAG_NOT_TOUCH_MODAL` and `FLAG_NOT_FOCUSABLE` so the app below keeps
+ * every touch, key and focus outside the controls' own bounds.
  *
- * Planned responsibilities (Phase 3):
+ * Responsibilities:
  *
- *  - SYSTEM_ALERT_WINDOW gating
- *  - Luma-owned floating controls
- *  - Unsupported-app detection
+ *  - SYSTEM_ALERT_WINDOW gating (re-checked on every state change; no work-arounds)
+ *  - Luma-owned floating controls (Compose in an overlay window, draggable bubble + panel)
+ *  - Unsupported-app detection (Luma itself, launchers, keyboards)
  *
  * Dependencies flow inward only: this module may depend on `:core:*` but never on
  * another feature module. See docs/ARCHITECTURE.md.

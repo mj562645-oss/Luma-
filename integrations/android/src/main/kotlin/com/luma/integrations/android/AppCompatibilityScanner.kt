@@ -8,42 +8,16 @@ import android.os.Build
 import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.common.coroutines.DefaultDispatcherProvider
 import com.luma.core.common.log.LumaLog
+import com.luma.core.glass.layer.GlassLayerContract
+import com.luma.core.glass.layer.InstalledAppInfo
 import kotlinx.coroutines.withContext
 
 /**
- * Honest support classification for the Luma Glass Layer.
+ * Scans installed applications and classifies them through [GlassLayerContract].
  *
- * The three levels mean exactly what they say:
- *  - [NATIVE_INTEGRATION] — the app ships the Luma SDK component library and declares
- *    `com.luma.sdk.version` in its manifest metadata. Luma's glass components render
- *    inside it natively.
- *  - [PARTIAL_COMPATIBILITY] — the app did not integrate the SDK but exposes a
- *    user-launchable surface, so Luma can offer its *own* floating glass controls over
- *    it. Its internal UI is untouched.
- *  - [UNSUPPORTED] — there is nothing for Luma to attach to.
- *
- * The classification reads only public `PackageManager` data. It never inspects another
- * app's view hierarchy, screen content or input.
+ * The support tiers and the [InstalledAppInfo] record live in `:core:glass-layer` so the
+ * overlay integration and the settings UI can share them without depending on Android.
  */
-enum class AppGlassSupport {
-    NATIVE_INTEGRATION,
-    PARTIAL_COMPATIBILITY,
-    UNSUPPORTED,
-}
-
-/** One installed application plus its Luma Glass Layer support classification. */
-data class InstalledAppInfo(
-    val packageName: String,
-    val label: String,
-    val isSystemApp: Boolean,
-    val isLaunchable: Boolean,
-    val lumaSdkVersion: String?,
-    val support: AppGlassSupport,
-    /** Human readable explanation shown in Settings → Appearance → App Glass. */
-    val reason: String,
-)
-
-/** Scans installed applications and classifies them. */
 interface AppCompatibilityScanner {
     /** Returns launchable + non-launchable apps, sorted by label. Never throws. */
     suspend fun scan(): List<InstalledAppInfo>
@@ -73,21 +47,12 @@ class AndroidAppCompatibilityScanner(
     }
 
     private fun classify(info: ApplicationInfo, launchable: Boolean): InstalledAppInfo {
+        // Public manifest metadata only; no APK is parsed and no code from the app runs.
         val sdkVersion = runCatching {
-            info.metaData?.getString(LUMA_SDK_VERSION_METADATA)
+            info.metaData?.getString(GlassLayerContract.SDK_VERSION_METADATA)
         }.getOrNull()
 
-        val (support, reason) = when {
-            sdkVersion != null ->
-                AppGlassSupport.NATIVE_INTEGRATION to "Integrates the Luma SDK (v$sdkVersion)"
-
-            launchable ->
-                AppGlassSupport.PARTIAL_COMPATIBILITY to
-                    "No SDK integration — Luma's own floating controls only"
-
-            else ->
-                AppGlassSupport.UNSUPPORTED to "No user-launchable surface to attach to"
-        }
+        val (support, reason) = GlassLayerContract.classify(sdkVersion, launchable)
 
         return InstalledAppInfo(
             packageName = info.packageName,
@@ -114,6 +79,5 @@ class AndroidAppCompatibilityScanner(
 
     private companion object {
         const val TAG = "AppCompatibility"
-        const val LUMA_SDK_VERSION_METADATA = "com.luma.sdk.version"
     }
 }

@@ -35,6 +35,7 @@ include(":core:design")
 include(":core:glass-capabilities")
 include(":core:glass-renderer")
 include(":core:glass")
+include(":core:glass-layer")
 include(":core:theme")
 include(":core:actions")
 

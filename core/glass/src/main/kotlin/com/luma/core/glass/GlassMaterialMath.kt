@@ -101,8 +101,13 @@ object GlassMaterialMath {
         val t = tuning.coerced()
 
         // Real blur is only attempted when the platform can blur and the user asked for some.
+        // The effective request combines the blur dial with intensity; it maps onto the
+        // profile's [min, max] radius range, except that exactly zero means zero — a user
+        // who parks the blur dial at 0 (or an overlay that has no backdrop to sample)
+        // must get no backdrop pass at all, not the profile's minimum radius.
         val canBlur = capabilities.supportsBackdropBlur && spec.maxBlurRadiusPx > 0
-        val blurRadiusPx = if (canBlur) spec.blurRadiusFor(t.blur * lerp(0.45f, 1f, t.intensity)) else 0
+        val blurRequest = t.blur * lerp(0.45f, 1f, t.intensity)
+        val blurRadiusPx = if (canBlur && blurRequest > 0f) spec.blurRadiusFor(blurRequest) else 0
 
         // Transparency lowers opacity; intensity raises it. Both stay inside the legibility band.
         val opacityFromTransparency = lerp(0.92f, 0.30f, t.transparency)

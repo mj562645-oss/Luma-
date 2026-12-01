@@ -2,6 +2,7 @@ package com.luma.core.permissions
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -45,6 +46,15 @@ class AndroidPermissionChecker(
         PermissionId.DISPLAY_OVER_OTHER_APPS -> PermissionState(
             id = id,
             status = if (Settings.canDrawOverlays(appContext)) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
+        PermissionId.PACKAGE_USAGE_STATS -> PermissionState(
+            id = id,
+            status = if (hasUsageAccess()) {
                 PermissionStatus.GRANTED
             } else {
                 PermissionStatus.DENIED
@@ -106,6 +116,32 @@ class AndroidPermissionChecker(
         // Some OEMs only list the enabled ComponentName, so check the flattened form too.
         val component = ComponentName(appContext, appContext.packageName)
         return enabled.any { it == component.flattenToString() }
+    }
+
+    /**
+     * Usage access is a special app access, not a runtime permission, so there is no
+     * `checkSelfPermission` for it: the documented check is the `GET_USAGE_STATS` app op
+     * for our own UID. `MODE_ALLOWED` is the only answer that counts.
+     */
+    private fun hasUsageAccess(): Boolean {
+        val appOps = appContext.getSystemService(AppOpsManager::class.java) ?: return false
+        return runCatching {
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    appContext.packageName,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    appContext.packageName,
+                )
+            }
+            mode == AppOpsManager.MODE_ALLOWED
+        }.getOrDefault(false)
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {

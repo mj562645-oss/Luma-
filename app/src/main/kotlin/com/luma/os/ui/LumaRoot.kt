@@ -39,10 +39,10 @@ import com.luma.core.preferences.LumaSettings
 import com.luma.core.preferences.ThemeMode
 import com.luma.core.theme.LumaTheme
 import com.luma.features.customization.AboutScreen
-import com.luma.features.customization.AppGlassScreen
+import com.luma.features.appglass.AppGlassScreen
 import com.luma.features.home.HomeScreen
 import com.luma.features.onboarding.OnboardingScreen
-import com.luma.integrations.android.InstalledAppInfo
+import com.luma.core.glass.layer.InstalledAppInfo
 import com.luma.integrations.android.SystemIntents
 import com.luma.os.BuildConfig
 import com.luma.os.LumaGraph
@@ -166,6 +166,8 @@ private fun MainShell(
 
     var apps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var permissionStates by remember { mutableStateOf<List<PermissionState>>(emptyList()) }
+    // Live Glass Layer state (decision, permissions, foreground app) from the coordinator.
+    val layerStatus by LumaGraph.glassLayer.status.collectAsStateWithLifecycle()
 
     LaunchedEffect(selected) {
         if (selected == Destination.APP_GLASS) {
@@ -195,7 +197,14 @@ private fun MainShell(
                     recommendedProfile = recommendedProfile,
                     apps = apps,
                     permissionStates = permissionStates,
+                    layerStatus = layerStatus,
                     onEnabledChange = { enabled -> scope.launch { repository.setAppGlassEnabled(enabled) } },
+                    onFloatingControlsChange = { enabled ->
+                        scope.launch { repository.setFloatingControlsEnabled(enabled) }
+                    },
+                    onPerAppPresetChange = { packageName, preset ->
+                        scope.launch { repository.setPerAppPreset(packageName, preset) }
+                    },
                     onProfileOverrideChange = { profile ->
                         scope.launch { repository.setProfileOverride(profile) }
                     },

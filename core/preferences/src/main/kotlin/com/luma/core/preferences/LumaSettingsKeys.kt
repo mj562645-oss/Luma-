@@ -29,6 +29,12 @@ internal object LumaSettingsKeys {
     val GLASS_DYNAMIC_TINT: Preferences.Key<Float> = floatPreferencesKey("glass_dynamic_tint")
     val APP_GLASS_EXCLUDED_PACKAGES: Preferences.Key<Set<String>> =
         stringSetPreferencesKey("app_glass_excluded_packages")
+    /** Schema v3. Absent in a v1/v2 document → floating controls off, no per-app presets. */
+    val APP_GLASS_FLOATING_CONTROLS: Preferences.Key<Boolean> =
+        booleanPreferencesKey("app_glass_floating_controls")
+    /** Schema v3. Entries are `package=PRESET_NAME`; anything unparsable is dropped on read. */
+    val APP_GLASS_PER_APP_PRESETS: Preferences.Key<Set<String>> =
+        stringSetPreferencesKey("app_glass_per_app_presets")
 
     // Appearance
     val THEME_MODE: Preferences.Key<String> = stringPreferencesKey("theme_mode")

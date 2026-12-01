@@ -3,18 +3,21 @@ package com.luma.features.appglass
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **AppGlass**.
+ * Luma OS module — **AppGlass** (functional since Phase 3).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * Holds the Glass Layer's compatibility registry: the pure decision of what Luma does
+ * for each installed app ([AppGlassRegistry]), built on the shared support tiers from
+ * `:core:glass-layer`. Per-app configuration (exclusions, per-app presets) is persisted
+ * through `:core:preferences`; native SDK integration is the manifest-metadata contract
+ * in `GlassLayerContract`; the glass rendering adapter for third-party apps is Luma's
+ * own floating controls in `:integrations:overlay`.
  *
- * Planned responsibilities (Phase 3):
+ * Responsibilities:
  *
- *  - Compatibility registry
- *  - Per-app visual configuration
- *  - Glass rendering adapters
- *  - Native SDK integration points
+ *  - Compatibility registry ([AppGlassRegistry], [AppGlassMode])
+ *  - Per-app visual configuration (exclusions, per-app preset overrides)
+ *  - Glass rendering adapters (delegated to `:integrations:overlay`)
+ *  - Native SDK integration points (delegated to `GlassLayerContract`)
  *
  * Dependencies flow inward only: this module may depend on `:core:*` but never on
  * another feature module. See docs/ARCHITECTURE.md.

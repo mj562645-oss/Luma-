@@ -93,6 +93,38 @@ class GlassMaterialMathTest {
     }
 
     @Test
+    fun `zero blur request maps to radius zero not the profile minimum`() {
+        // BALANCED.minBlurRadiusPx is 8: a dial parked at zero must not be "rounded up"
+        // into a backdrop pass the user did not ask for.
+        val params = GlassMaterialMath.resolve(
+            spec = GlassProfileSpec.BALANCED,
+            capabilities = capabilities(),
+            tuning = GlassTuning.DEFAULT.copy(blur = 0f),
+        )
+
+        assertEquals(0, params.blurRadiusPx)
+        assertEquals(1, params.backdropLayers)
+    }
+
+    @Test
+    fun `non zero blur requests stay inside the profile radius range`() {
+        val spec = GlassProfileSpec.ULTRA
+        for (blur in listOf(0.01f, 0.25f, 0.5f, 1f)) {
+            for (intensity in listOf(0f, 0.5f, 1f)) {
+                val params = GlassMaterialMath.resolve(
+                    spec = spec,
+                    capabilities = capabilities(),
+                    tuning = GlassTuning(intensity = intensity, blur = blur),
+                )
+                assertTrue(
+                    "blur=$blur intensity=${intensity} → ${params.blurRadiusPx}",
+                    params.blurRadiusPx in spec.minBlurRadiusPx..spec.maxBlurRadiusPx,
+                )
+            }
+        }
+    }
+
+    @Test
     fun `more transparency means a more transparent tint`() {
         val opaque = GlassMaterialMath.resolve(
             spec = GlassProfileSpec.BALANCED,

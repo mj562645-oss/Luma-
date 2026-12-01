@@ -15,10 +15,28 @@
     </queries>
 
     <!--
-      Deliberately absent from this manifest: SYSTEM_ALERT_WINDOW, BIND_ACCESSIBILITY_SERVICE,
-      RECORD_AUDIO, INTERNET and WAKE_LOCK. Luma OS requests a permission only when the
-      feature that needs it is actually used, from the screen that needs it — and Phase 1
-      uses none of them.
+      Glass Layer (Phase 3): Luma's own floating controls over other apps. The window is
+      exactly the size of the controls, FLAG_NOT_TOUCH_MODAL and FLAG_NOT_FOCUSABLE, so it
+      never covers another app's interactive controls and never captures screen content.
+      Android only lets it draw once the user has granted this on the "Display over other
+      apps" screen, which Luma links to from Settings → App Glass; without the grant the
+      controls stay hidden and Luma says so.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
+      Glass Layer (Phase 3), optional: lets Luma learn which app is in front so the
+      floating controls can hide over apps the user excluded and apply a per-app preset.
+      Granted as a special app access from system Settings. Luma reads only event types
+      and package names from Usage Stats — never event details or screen content.
+    -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+    <!--
+      Deliberately absent from this manifest: BIND_ACCESSIBILITY_SERVICE, RECORD_AUDIO,
+      INTERNET, WAKE_LOCK and FOREGROUND_SERVICE. Luma OS requests a permission only when
+      the feature that needs it is actually used, from the screen that needs it; none of
+      these is needed by anything built so far, and the Glass Layer runs no service.
     -->
 
     <application

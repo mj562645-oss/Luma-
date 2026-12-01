@@ -25,7 +25,8 @@ maintained and independently testable, but they ship together and share one proc
                   core/*
         ┌────────────┴───────────────────────────────────┐
         │  glass · glass-renderer · theme · design       │  presentation infrastructure
-        │  glass-capabilities · device · permissions     │  capability + policy
+        │  glass-layer · glass-capabilities · device ·   │  capability + policy
+        │  permissions                                  │
         │  database · preferences · security · actions   │  data + contracts
         │  common                                         │  shared kernel
         └────────────────────────────────────────────────┘
@@ -39,8 +40,9 @@ maintained and independently testable, but they ship together and share one proc
 2. **`core:common` depends on nothing.** It holds the result type, dispatcher provider,
    clock, logging facade and the `LumaModuleDescriptor` interface.
 3. **Compose-free where possible.** Capability policy (`core:glass-capabilities`),
-   persistence models (`core:preferences`) and the IPC contract (`assistant:contract`)
-   avoid Compose types, so they are unit-testable on the JVM with no Android runtime.
+   Glass Layer policy (`core:glass-layer`), persistence models (`core:preferences`) and
+   the IPC contract (`assistant:contract`) avoid Compose types, so they are unit-testable
+   on the JVM with no Android runtime.
 4. **Platform adapters isolate Android.** Anything that touches `PackageManager`,
    `Settings`, `AlarmManager`, OEM quirks or window flags lives in `integrations/*`, so a
    feature module describes *what* it wants and an adapter decides *whether Android
@@ -87,6 +89,16 @@ contract, `FlatGlassRenderer` (always-available fallback) and the component libr
 `GlassBottomSheet`, `GlassNotification`, `GlassWidget`/`GlassWidgetStat`. See
 [`GLASS_ENGINE.md`](GLASS_ENGINE.md).
 
+### `core:glass-layer`
+Compose-free and Android-free contracts and policies for everything Luma draws *outside
+its own UI*: the support tiers (`AppGlassSupport`, `InstalledAppInfo`, the
+`GlassLayerContract` SDK-metadata key), `OverlayVisibilityPolicy` (the one decision
+whether the floating controls may be on screen, and the sentence explaining it),
+`OverlayMaterialPolicy` (no blur, capped transparency), `OverlayPollingPolicy` (poll only
+when the answer can change something), `ForegroundEventReducer` (usage events → the app
+in front), and the two interfaces the Android side implements (`ForegroundAppTracker`,
+`GlassLayerController`). Every rule is a JVM unit test.
+
 ### `core:glass-renderer`
 `RenderEffectGlassRenderer` — the Android 12+ backdrop-blur implementation (draws the
 scene's recorded backdrop layer, offset to align, under a `RenderEffect` blur), plus
@@ -119,6 +131,31 @@ control that cannot work. There is no accessibility entry, by design.
 `LumaAction` is a sealed interface — the allowlist. `ActionPolicy` assigns a sensitivity
 to every action and refuses sensitive ones without an explicit confirmation, so the rule
 is enforced in one place for every entry point (UI, assistant, future widgets).
+
+### `features:app-glass`
+The App Glass feature: `AppGlassRegistry` (scanner facts + settings + permission → one
+`AppGlassMode` per installed app, pure) and the Settings → App Glass screen built from
+it — floating controls switch, live Glass Layer status, permission shortcuts, a preview
+rendered with the overlay material, per-app exclusions and per-app preset overrides.
+
+### `integrations:android`
+Platform adapters that need no window: `OemProfile`, `SystemIntents` (opens the real
+Settings screen that can grant a permission), `AndroidAppCompatibilityScanner`
+(`PackageManager` → support tiers via `GlassLayerContract`) and
+`AndroidForegroundAppTracker` (Usage Stats `queryEvents` → `ForegroundApp`, `null` when
+unknown). Reads only public package data and usage event types + package names.
+
+### `integrations:overlay`
+The Glass Layer's Android side. `FloatingControlsWindow` owns the single
+`TYPE_APPLICATION_OVERLAY` window (`WRAP_CONTENT`, `FLAG_NOT_TOUCH_MODAL`,
+`FLAG_NOT_FOCUSABLE`) and its Compose host (`OverlayViewTreeOwners` supplies the
+lifecycle and saved-state owners Compose needs without an Activity). `FloatingGlassControls`
+is the bubble/panel composable (also used, inert, as the settings preview).
+`UnsupportedAppDetector` resolves the packages never floated over (Luma, launchers,
+keyboards). `GlassLayerCoordinator` implements `GlassLayerController`: it observes
+settings, re-reads permissions, tracks Luma's own foreground state, polls the foreground
+app only per `OverlayPollingPolicy`, and drives the window from
+`OverlayVisibilityPolicy`. No service, no wakelock, no notification channel.
 
 ### `assistant:contract`
 The versioned IPC contract: `AssistantContract` (constants), `AssistantRequest` /
@@ -159,6 +196,28 @@ GlassSlider (features:home)
    → every GlassSurface in the subtree re-renders on the animated material
 ```
 
+### Glass Layer: the floating-controls decision
+
+```
+inputs (any order)                          where it is read
+  settings document (DataStore Flow)   →  GlassLayerCoordinator.start()
+  Luma foreground (activity callbacks) →  onLumaForegroundChanged()   (400 ms debounce)
+  foreground app (Usage Stats poll)    →  pollLoop(), only per OverlayPollingPolicy
+  permissions (canDrawOverlays, usage) →  re-read on every evaluation
+        │
+        ▼
+  OverlayVisibilityPolicy.decide(config, lumaInForeground, foregroundPackage)
+        │
+   Show ─┴─ Hide
+    │       └─ FloatingControlsWindow.hide()  (composition disposed)
+    ├─ OverlayMaterialPolicy.tuningFor(config, overPackage)   (blur 0, transparency ≤ 0.30)
+    ├─ FloatingControlsUi → Compose in the overlay window (FlatGlassRenderer)
+    └─ GlassLayerStatus → Settings → App Glass ("Status: …")
+```
+
+See `docs/GLASS_LAYER.md` for the capability model, the window flags and what is
+deliberately not attempted.
+
 Choosing a material preset travels the identical path (`setPreset(preset)`); the preset is
 applied inside `AppGlassSettings.effectiveTuning()`, a pure function, so "what does this
 setting render?" is a unit test. No event bus, no global mutable state, no polling. The
@@ -174,6 +233,7 @@ it reaches a renderer, so a stale preference can never ask a device for blur it 
 | Policy and maths (`core:glass-capabilities`, `core:glass`, `core:device`) | JVM unit | profile recommendation, material maths, device class |
 | Persistence mapping (`core:preferences`, `core:database`) | JVM unit | settings round trip, migration chain |
 | Contracts (`core:actions`, `assistant:contract`) | JVM unit | allowlist, confirmation, validation |
+| Glass Layer policy (`core:glass-layer`, `features:app-glass`, overlay rules) | JVM unit | visibility precedence and explanations, no-blur/capped-transparency material at the maths, polling budget, foreground reduction, per-app mode, hidden-package rule, window geometry |
 | Rendering (`core:glass`) | Instrumented | a glass scene lays out and a button is clickable |
 
 Pure logic is kept out of Compose/Android types precisely so the interesting rules are
@@ -198,4 +258,12 @@ the only place it can be.
 - **Cost is capped by profile.** `GlassProfileSpec.maxLiveSurfaces` is the documented
   budget for how many glass surfaces a layout should show at once.
 - **Battery saver and low RAM de-rate immediately** — both force LITE.
-- **No wakelocks, no foreground services, no network.**
+- **The overlay never samples a backdrop.** The floating-controls window uses the
+  simulated-depth path by policy (`OverlayMaterialPolicy` forces blur to 0) and installs
+  `FlatGlassRenderer` explicitly, so it costs no blur passes regardless of device class.
+- **The overlay polls only when the answer matters.** The foreground-app question is a
+  Usage Stats query; `OverlayPollingPolicy` returns `0` (no periodic work) unless the
+  controls are on screen, Usage access is granted and an exclusion / per-app preset /
+  open panel makes the answer consequential; battery saver triples the interval.
+- **No wakelocks, no foreground services, no network.** The Glass Layer is a window, not
+  a service; it disappears with the process.

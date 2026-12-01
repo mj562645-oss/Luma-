@@ -44,4 +44,6 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:design"))
     api(project(":core:glass-capabilities"))
+    // Test-only: proves the Glass Layer's overlay policy yields a legible material here.
+    testImplementation(project(":core:glass-layer"))
 }

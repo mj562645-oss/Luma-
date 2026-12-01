@@ -36,6 +36,12 @@ interface LumaSettingsRepository {
 
     suspend fun setExcludedPackages(packages: Set<String>)
 
+    /** Phase 3. Master switch for Luma's own floating controls over other apps. */
+    suspend fun setFloatingControlsEnabled(enabled: Boolean)
+
+    /** Phase 3. Per-app material override for the floating controls; `null` clears it. */
+    suspend fun setPerAppPreset(packageName: String, preset: GlassPreset?)
+
     suspend fun setThemeMode(mode: ThemeMode)
 
     suspend fun setDynamicColor(enabled: Boolean)

@@ -35,7 +35,6 @@ import com.luma.core.device.DeviceCapabilities
 import com.luma.core.glass.GlassButton
 import com.luma.core.glass.GlassCard
 import com.luma.core.glass.GlassIconContainer
-import com.luma.core.glass.GlassSurface
 import com.luma.core.glass.LocalGlassMaterial
 import com.luma.core.glass.capabilities.GlassCapabilities
 import com.luma.core.glass.capabilities.RenderingProfile

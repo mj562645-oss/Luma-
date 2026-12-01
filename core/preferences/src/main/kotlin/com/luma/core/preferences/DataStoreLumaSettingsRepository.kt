@@ -72,6 +72,18 @@ class DataStoreLumaSettingsRepository(
         updateAppGlass { it.copy(excludedPackages = packages) }
     }
 
+    override suspend fun setFloatingControlsEnabled(enabled: Boolean) {
+        updateAppGlass { it.copy(floatingControlsEnabled = enabled) }
+    }
+
+    override suspend fun setPerAppPreset(packageName: String, preset: GlassPreset?) {
+        updateAppGlass { current ->
+            val next = current.perAppPresets.toMutableMap()
+            if (preset == null) next.remove(packageName) else next[packageName] = preset
+            current.copy(perAppPresets = next)
+        }
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         updateAppearance { it.copy(themeMode = mode) }
     }
