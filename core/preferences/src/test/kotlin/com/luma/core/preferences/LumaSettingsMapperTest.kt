@@ -4,6 +4,8 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.luma.core.glass.capabilities.GlassPreset
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
+import com.luma.core.device.DeviceClass
+import com.luma.core.glass.capabilities.GlassCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +44,11 @@ class LumaSettingsMapperTest {
                 floatingControlsEnabled = true,
                 perAppPresets = mapOf("com.example.reader" to GlassPreset.PROMINENT),
             ),
-            appearance = AppearanceSettings(themeMode = ThemeMode.DARK, dynamicColor = false),
+            appearance = AppearanceSettings(
+                themeMode = ThemeMode.DARK,
+                dynamicColor = false,
+                launcherWallpaper = WallpaperMode.SYSTEM,
+            ),
             onboarding = OnboardingState(completed = true, completedVersion = 3),
         )
 
@@ -207,6 +213,54 @@ class LumaSettingsMapperTest {
         assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, upgraded[LumaSettingsKeys.SCHEMA_VERSION])
         assertEquals(false, upgraded[LumaSettingsKeys.APP_GLASS_FLOATING_CONTROLS])
         assertEquals(emptySet<String>(), upgraded[LumaSettingsKeys.APP_GLASS_PER_APP_PRESETS])
+    }
+
+    @Test
+    fun `a schema v3 document without the wallpaper key reads as the luma backdrop`() {
+        val v3 = mutablePreferencesOf(LumaSettingsKeys.SCHEMA_VERSION to 3, LumaSettingsKeys.THEME_MODE to "LIGHT")
+
+        val appearance = LumaSettingsMapper.fromPreferences(v3).appearance
+
+        assertEquals(WallpaperMode.LUMA, appearance.launcherWallpaper)
+        assertEquals(ThemeMode.LIGHT, appearance.themeMode)
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, LumaSettingsMapper.toPreferences(LumaSettingsMapper.fromPreferences(v3))[LumaSettingsKeys.SCHEMA_VERSION])
+    }
+
+    @Test
+    fun `unknown wallpaper mode degrades to luma instead of crashing`() {
+        val preferences = mutablePreferencesOf(LumaSettingsKeys.LAUNCHER_WALLPAPER to "PARALLAX")
+
+        assertEquals(WallpaperMode.LUMA, LumaSettingsMapper.fromPreferences(preferences).appearance.launcherWallpaper)
+        assertEquals("SYSTEM", LumaSettingsMapper.toPreferences(LumaSettings(appearance = AppearanceSettings(launcherWallpaper = WallpaperMode.SYSTEM)))[LumaSettingsKeys.LAUNCHER_WALLPAPER])
+    }
+
+    @Test
+    fun `effective profile clamps the override or follows the recommendation`() {
+        val liteOnly = GlassCapabilities(
+            sdkInt = 30,
+            supportsBackdropBlur = false,
+            supportsCrossWindowBlur = false,
+            supportsSaturationFilter = false,
+            supportsShadows = true,
+            isHardwareAccelerated = true,
+            isLowRamDevice = false,
+            isPowerSaveMode = false,
+            memoryClassMb = 256,
+            densityDpi = 420,
+            deviceClass = DeviceClass.MID,
+            maxSupportedProfile = RenderingProfile.LITE,
+        )
+
+        // An override the device cannot honour is clamped, never passed through.
+        assertEquals(
+            RenderingProfile.LITE,
+            AppGlassSettings(profileOverride = RenderingProfile.ULTRA).effectiveProfile(liteOnly, RenderingProfile.LITE),
+        )
+        // "Auto" follows the recommendation.
+        assertEquals(
+            RenderingProfile.BALANCED,
+            AppGlassSettings(profileOverride = null).effectiveProfile(liteOnly, RenderingProfile.BALANCED),
+        )
     }
 
     @Test

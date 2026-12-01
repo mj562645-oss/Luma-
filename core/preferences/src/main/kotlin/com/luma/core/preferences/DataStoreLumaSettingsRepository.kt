@@ -88,6 +88,10 @@ class DataStoreLumaSettingsRepository(
         updateAppearance { it.copy(themeMode = mode) }
     }
 
+    override suspend fun setLauncherWallpaper(mode: WallpaperMode) {
+        updateAppearance { it.copy(launcherWallpaper = mode) }
+    }
+
     override suspend fun setDynamicColor(enabled: Boolean) {
         updateAppearance { it.copy(dynamicColor = enabled) }
     }

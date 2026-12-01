@@ -1,8 +1,15 @@
 package com.luma.os
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import com.luma.core.common.coroutines.DefaultDispatcherProvider
+import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.common.log.AndroidLogSink
 import com.luma.core.common.log.LumaLog
+import com.luma.core.database.LumaDatabase
+import com.luma.core.database.LumaDatabaseProvider
+import com.luma.core.database.homelayout.HomeLayoutRepository
+import com.luma.core.database.homelayout.RoomHomeLayoutRepository
 import com.luma.core.glass.layer.ForegroundAppTracker
 import com.luma.core.glass.layer.GlassLayerController
 import com.luma.core.device.AndroidDeviceCapabilityDetector
@@ -13,9 +20,13 @@ import com.luma.core.permissions.AndroidPermissionChecker
 import com.luma.core.permissions.PermissionChecker
 import com.luma.core.preferences.DataStoreLumaSettingsRepository
 import com.luma.core.preferences.LumaSettingsRepository
+import com.luma.features.launcher.LauncherViewModel
+import com.luma.integrations.android.AndroidAppCatalog
 import com.luma.integrations.android.AndroidAppCompatibilityScanner
-import com.luma.integrations.android.AppCompatibilityScanner
+import com.luma.integrations.android.AndroidAppLauncher
 import com.luma.integrations.android.AndroidForegroundAppTracker
+import com.luma.integrations.android.AndroidHomeRole
+import com.luma.integrations.android.AppCompatibilityScanner
 import com.luma.integrations.android.OemProfile
 import com.luma.integrations.overlay.GlassLayerCoordinator
 import com.luma.integrations.overlay.UnsupportedAppDetector
@@ -35,6 +46,10 @@ import kotlinx.coroutines.SupervisorJob
  * the coordinator (`integrations:overlay`) that owns Luma's floating-controls window.
  * The coordinator is started here so the persisted "floating controls" switch takes
  * effect from process start; it only ever draws while the visibility policy says so.
+ *
+ * Phase 4 adds the Launcher: the Room database (home layout), the app catalog and
+ * launcher (`integrations:android`) and the HOME-role reader. The Launcher's own state
+ * lives in [LauncherViewModel], built from these through [launcherViewModelFactory].
  */
 object LumaGraph {
 
@@ -71,6 +86,25 @@ object LumaGraph {
     lateinit var glassLayer: GlassLayerController
         private set
 
+    lateinit var database: LumaDatabase
+        private set
+
+    lateinit var homeLayout: HomeLayoutRepository
+        private set
+
+    lateinit var appCatalog: AndroidAppCatalog
+        private set
+
+    /** Opens another app by package; the launcher's only way to launch anything. */
+    lateinit var appLauncher: AndroidAppLauncher
+        private set
+
+    lateinit var homeRole: AndroidHomeRole
+        private set
+
+    lateinit var dispatchers: DispatcherProvider
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -89,7 +123,13 @@ object LumaGraph {
             permissions = AndroidPermissionChecker(appContext)
             appCompatibility = AndroidAppCompatibilityScanner(appContext)
             oem = OemProfile.detect()
+            dispatchers = DefaultDispatcherProvider
             applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            database = LumaDatabaseProvider.get(appContext)
+            homeLayout = RoomHomeLayoutRepository(database)
+            appCatalog = AndroidAppCatalog(appContext, dispatchers)
+            appLauncher = AndroidAppLauncher(appContext)
+            homeRole = AndroidHomeRole(appContext)
             foregroundApps = AndroidForegroundAppTracker(appContext)
             glassLayer = GlassLayerCoordinator(
                 context = appContext,
@@ -110,6 +150,15 @@ object LumaGraph {
             )
         }
     }
+
+    /** Factory for the Launcher's ViewModel; the activity asks for it by type. */
+    fun launcherViewModelFactory(): ViewModelProvider.Factory = LauncherViewModel.factory(
+        layoutRepository = homeLayout,
+        settings = settings,
+        catalog = appCatalog,
+        homeRole = homeRole,
+        dispatchers = dispatchers,
+    )
 
     private const val TAG = "LumaGraph"
 }

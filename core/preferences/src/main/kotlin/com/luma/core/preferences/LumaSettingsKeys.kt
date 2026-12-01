@@ -39,6 +39,8 @@ internal object LumaSettingsKeys {
     // Appearance
     val THEME_MODE: Preferences.Key<String> = stringPreferencesKey("theme_mode")
     val DYNAMIC_COLOR: Preferences.Key<Boolean> = booleanPreferencesKey("dynamic_color")
+    /** Schema v4. Absent in a v1–v3 document → [WallpaperMode.LUMA]. */
+    val LAUNCHER_WALLPAPER: Preferences.Key<String> = stringPreferencesKey("launcher_wallpaper")
 
     // Onboarding
     val ONBOARDING_COMPLETED: Preferences.Key<Boolean> = booleanPreferencesKey("onboarding_completed")

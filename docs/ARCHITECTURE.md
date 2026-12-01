@@ -112,10 +112,18 @@ One Room database, 13 entities, three DAO groups (`CustomizationDao`, `HomeDao`,
 `core/database/schemas/` so future migrations are written against the real history.
 Destructive migration is deliberately **not** enabled.
 
+`homelayout/` is the Phase 4 Launcher's persistence: `HomeLayoutRepository` (one `Flow`
+of the whole `HomeLayoutSnapshot`, whole-layout writes), `RoomHomeLayoutRepository`
+(two observed tables → one snapshot, `withTransaction`, a default layout row that
+`ensureLayout` / `replaceAll` keep in place), `HomeLayoutMapper` (storage convention:
+dock items are stored with `positionX = -1`, the domain model uses `HomeArea.DOCK`) and
+`HomeLayoutDefaults` (the first-run layout generator).
+
 ### `core:preferences`
 `LumaSettings` is one aggregate document. `LumaSettingsMapper` is the only code that knows
 the DataStore keys, and it degrades instead of throwing: unknown enum names fall back to
 defaults, glass dials are clamped, and a future schema version is not misread as current.
+Schema v4 (Phase 4) adds `appearance.launcherWallpaper` (`LUMA` | `SYSTEM`, additive).
 
 ### `core:permissions`
 `PermissionId` enumerates every permission Luma may ask for, each with its grant mechanism
@@ -132,6 +140,17 @@ control that cannot work. There is no accessibility entry, by design.
 to every action and refuses sensitive ones without an explicit confirmation, so the rule
 is enforced in one place for every entry point (UI, assistant, future widgets).
 
+### `features:launcher`
+Luma's home screen (Phase 4). `model/` is pure and unit-tested: `HomeLayoutOps` (the
+only code that changes a layout — move / add / remove / fitDock / prune, with flowing
+pages and dock eviction), `DropTargetResolver` + `DropZones` (pointer and measured
+rectangles → grid slot / dock slot / remove), `LauncherSearch`. `LauncherViewModel` is the
+plain state holder (layout flow + settings + catalog + HOME role; every callback is one
+repository write). `LauncherScreen` and its pieces (`HomeGridPage`, `HomeDock`,
+`AppDrawerSheet`, `HomeSettingsSheet`, `DragController`) are Compose and know nothing
+about Android — the activity in `:app` hands them data and callbacks. The exported
+`LauncherActivity` lives in `:app` because it needs the composition root.
+
 ### `features:app-glass`
 The App Glass feature: `AppGlassRegistry` (scanner facts + settings + permission → one
 `AppGlassMode` per installed app, pure) and the Settings → App Glass screen built from
@@ -140,10 +159,15 @@ rendered with the overlay material, per-app exclusions and per-app preset overri
 
 ### `integrations:android`
 Platform adapters that need no window: `OemProfile`, `SystemIntents` (opens the real
-Settings screen that can grant a permission), `AndroidAppCompatibilityScanner`
-(`PackageManager` → support tiers via `GlassLayerContract`) and
-`AndroidForegroundAppTracker` (Usage Stats `queryEvents` → `ForegroundApp`, `null` when
-unknown). Reads only public package data and usage event types + package names.
+Settings screen that can grant a permission, or Luma's own Home via
+`com.luma.os.action.HOME`), `AndroidAppCompatibilityScanner` (`PackageManager` → support
+tiers via `GlassLayerContract`), `AndroidForegroundAppTracker` (Usage Stats
+`queryEvents` → `ForegroundApp`, `null` when unknown), and the Phase 4 launcher adapters:
+`AppCatalog` / `AndroidAppCatalog` (MAIN/LAUNCHER apps with labels and icons, Luma
+itself excluded, read on IO), `AndroidAppLauncher` (`getLaunchIntentForPackage` → boolean,
+never throws) and `HomeRoleChecker` / `AndroidHomeRole` (`RoleManager` on Android 10+,
+HOME-intent resolution before). Reads only public package data and usage event types +
+package names.
 
 ### `integrations:overlay`
 The Glass Layer's Android side. `FloatingControlsWindow` owns the single
@@ -178,6 +202,10 @@ for a global.
 When to revisit: if the graph grows past ~15 collaborators, or a second build flavour
 appears, move to constructor injection with a generated graph. Until then the explicit
 root is easier to review than a framework.
+
+Phase 4 adds the database (`LumaDatabaseProvider.get`), `RoomHomeLayoutRepository`, the
+app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`, plus
+`launcherViewModelFactory()` — the one place the Launcher's `ViewModel` is constructed.
 
 ---
 

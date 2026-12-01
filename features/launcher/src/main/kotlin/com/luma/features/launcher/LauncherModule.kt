@@ -3,18 +3,22 @@ package com.luma.features.launcher
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Launcher**.
+ * Luma OS module — **Launcher** (Phase 4).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * Luma's home screen: a paged, adaptive app grid with a glass dock, an app drawer with
+ * search, drag-to-arrange (grid, dock, remove) persisted in Room, and a Home settings
+ * sheet (wallpaper, default Home, reset). The exported HOME activity itself lives in
+ * `:app` (`com.luma.os.launcher.LauncherActivity`) because it needs the composition
+ * root; everything it shows is here.
  *
- * Planned responsibilities (Phase 4):
+ * Responsibilities:
  *
- *  - Default-home resolution
- *  - Adaptive app grid
- *  - Dock and folders
+ *  - Default-home resolution (HOME role on Android 10+, Home settings before)
+ *  - Adaptive app grid and glass dock with drag-and-drop
  *  - App library and search
+ *  - Home settings: wallpaper source, reset, default Home
+ *
+ * Not yet: folders and widgets (Phase 5 widgets module decides the widget shape).
  *
  * Dependencies flow inward only: this module may depend on `:core:*` but never on
  * another feature module. See docs/ARCHITECTURE.md.
@@ -30,8 +34,8 @@ object LauncherModule : LumaModuleDescriptor {
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
         "Default-home resolution",
-        "Adaptive app grid",
-        "Dock and folders",
+        "Adaptive app grid and glass dock",
         "App library and search",
+        "Home settings: wallpaper, reset, default Home",
     )
 }

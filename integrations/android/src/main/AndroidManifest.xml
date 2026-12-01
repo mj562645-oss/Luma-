@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- com.luma.integrations.android -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Package visibility (API 30+): the compatibility scanner and the launcher's app
+      catalog enumerate and resolve applications with a launcher activity. Declaring the
+      intent here makes those apps visible to Luma without QUERY_ALL_PACKAGES; the
+      launcher module additionally declares that permission because a home screen must
+      be able to show every installed app, including ones a user hides from launcher
+      intents' resolution.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+</manifest>

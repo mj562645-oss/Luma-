@@ -46,5 +46,8 @@ interface LumaSettingsRepository {
 
     suspend fun setDynamicColor(enabled: Boolean)
 
+    /** Phase 4. What sits behind the launcher's home screens; see [WallpaperMode]. */
+    suspend fun setLauncherWallpaper(mode: WallpaperMode)
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 }

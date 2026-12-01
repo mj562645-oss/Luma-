@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import com.luma.core.actions.LumaIntents
 import com.luma.core.actions.SettingsDestination
 import com.luma.core.common.result.AppError
 import com.luma.core.common.result.AppResult
@@ -21,6 +22,9 @@ object SystemIntents {
     /** Returns an intent for a Luma/system settings destination, or a failure when none exists. */
     fun forDestination(context: Context, destination: SettingsDestination): AppResult<Intent> {
         val intent = when (destination) {
+            // Explicit to Luma's own package: another app must not be able to answer it.
+            SettingsDestination.LUMA_HOME -> Intent(LumaIntents.ACTION_LUMA_HOME).setPackage(context.packageName)
+            SettingsDestination.SYSTEM_HOME -> Intent(Settings.ACTION_HOME_SETTINGS)
             SettingsDestination.SYSTEM_SETTINGS -> Intent(Settings.ACTION_SETTINGS)
             SettingsDestination.SYSTEM_DISPLAY -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
             SettingsDestination.SYSTEM_SOUND -> Intent(Settings.ACTION_SOUND_SETTINGS)

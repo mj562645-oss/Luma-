@@ -45,7 +45,11 @@ enum class SettingsDestination {
     PERMISSIONS,
     DEVICE,
     ABOUT,
+    /** Luma's own launcher activity (a separate HOME activity, not an in-app route). */
+    LUMA_HOME,
     SYSTEM_SETTINGS,
+    /** The system screen for choosing the default Home app. */
+    SYSTEM_HOME,
     SYSTEM_DISPLAY,
     SYSTEM_SOUND,
     SYSTEM_BATTERY,

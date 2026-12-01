@@ -23,9 +23,16 @@ over a versioned, allowlisted IPC contract.
 
 ## Status: what is actually built
 
-Phases 1 (Foundation), 2 (Visual System) and 3 (Glass Layer) are implemented. Later
-phases are **scaffolded, not faked**: the Gradle wiring, namespace and self-describing
-module descriptor exist, and nothing pretends to work.
+Phases 1 (Foundation), 2 (Visual System), 3 (Glass Layer) and 4 (Launcher) are
+implemented. Later phases are **scaffolded, not faked**: the Gradle wiring, namespace
+and self-describing module descriptor exist, and nothing pretends to work.
+
+> **Verification status:** nothing in this repository has been compiled yet — the
+> environment the code was written in has no JDK and cannot reach Gradle's repositories,
+> and GitHub Actions is disabled on the repository. The code is written against the
+> pinned AndroidX / Compose versions and checked structurally, but the first
+> `./gradlew assembleDebug` on a real machine is still the real test. Please run it (or
+> enable Actions) and report what it finds.
 
 | Deliverable | State |
 |---|---|
@@ -56,7 +63,12 @@ module descriptor exist, and nothing pretends to work.
 | Instrumentation test (on-device glass rendering) | ✅ Written — needs an emulator |
 | GitHub Actions CI | ✅ Implemented |
 | Luma Assistant IPC contract + separate APK | ✅ Contract implemented, service skeletoned |
-| Launcher, Control Center, Notifications, Keyboard, Widgets, Gestures, Ambient | ⬜ Scaffolded (Phase 4–5) |
+| **Phase 4** — Launcher (`features:launcher`): paged adaptive app grid, glass dock, app drawer with search, long-press drag between grid / dock / remove, first-run layout, all persisted in Room (`core:database` `homelayout`) | ✅ Implemented |
+| **Phase 4** — exported HOME activity (`app` `LauncherActivity`): MAIN/HOME/DEFAULT + `com.luma.os.action.HOME`, HOME role via `RoleManager` on Android 10+ with the system Home settings as the pre-10 fallback (`integrations:android`) | ✅ Implemented — Android shows Luma as a Home choice only after the user picks it |
+| **Phase 4** — Home settings: wallpaper source (Luma Aurora, blurred · or device live wallpaper, which an app cannot blur — said so), reset layout with confirmation, default Home | ✅ Implemented |
+| **Phase 4** — settings v4: `launcherWallpaper` (`core:preferences`) | ✅ Implemented |
+| Control Center, Notifications, Keyboard, Widgets, Gestures, Ambient | ⬜ Scaffolded (Phase 5) |
+| Launcher folders and home-screen widgets | ⬜ Not yet (widgets arrive with the Phase 5 widgets module) |
 | Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Scaffolded (Phase 7) — needs a privileged position; kept out of the ordinary APK |
 | Restyling a third-party app's own UI | — | Not possible without that app integrating the Luma SDK; never claimed. See `docs/GLASS_LAYER.md` |
 
@@ -161,6 +173,32 @@ machine satisfy this automatically.
    contradicting the documented rule; `GlassMaterialMathTest` pins both zero and the
    `[min, max]` range for non-zero requests.
 
+### What the Phase 4 build adds
+
+1. **A launcher that is a real Home.** `LauncherActivity` (`:app`) is an exported
+   `MAIN`/`HOME`/`DEFAULT` activity with `singleTask` + `stateNotNeeded`, plus the
+   explicit `com.luma.os.action.HOME` action that other Luma screens use to open Home.
+   `QUERY_ALL_PACKAGES` is declared in `:features:launcher` with its rationale — a home
+   screen must list every installed app — and Luma has no network permission.
+2. **Default Home, honestly.** `AndroidHomeRole` asks `RoleManager.isRoleHeld(ROLE_HOME)`
+   on Android 10+ and uses `createRequestRoleIntent` for the system confirmation dialog;
+   before 10 it resolves the HOME intent and links to the system Home settings. Nothing
+   sets itself as default silently.
+3. **Layout as data, not state.** `HomeLayoutSnapshot` is one immutable value; every
+   gesture goes through the pure `HomeLayoutOps` (move / add / remove / fitDock / prune,
+   with flowing pages and a dock that evicts to page 0) and is persisted as one
+   whole-layout transaction. `DropTargetResolver` turns the pointer and the measured
+   zones into a target (remove wins over everything). The snapshot also knows whether it
+   has *ever* been initialised, so a user who removes every app keeps an empty Home.
+4. **First run.** `HomeLayoutDefaults.populate` fills the dock from the usual suspects
+   (dialer, messaging, browser, camera, settings) and the pages alphabetically.
+5. **Two wallpapers, one truth.** With *Luma Aurora* the activity paints its own
+   backdrop and the glass blurs it. With the *device wallpaper* the window is transparent
+   (`windowShowWallpaper`), and because Android gives an app no access to the pixels
+   behind its window, the material is flattened (blur 0, transparency ≤ 0.30) — the
+   settings sheet states this instead of pretending to blur.
+6. **Settings v4.** `appearance.launcherWallpaper`; v3 documents read as LUMA.
+
 ---
 
 ## Repository layout
@@ -182,7 +220,7 @@ LumaOS/
 │   ├── glass-renderer/     # RenderEffect backdrop-blur renderer
 │   ├── theme/              # Material 3 theme
 │   └── actions/            # Allowlisted action model + confirmation policy
-├── features/               # onboarding, home, customization, app-glass (implemented) + 7 scaffolded
+├── features/               # onboarding, home, customization, app-glass, launcher (implemented) + 6 scaffolded
 ├── integrations/           # android, overlay (implemented) + 5 scaffolded
 ├── assistant/contract/     # Versioned IPC contract, validator, codec
 ├── LumaAssistant/          # Separate assistant APK

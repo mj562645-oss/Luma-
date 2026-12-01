@@ -49,6 +49,11 @@ object LumaSettingsMapper {
         val storedTheme = preferences[LumaSettingsKeys.THEME_MODE]
         val themeMode = ThemeMode.entries.firstOrNull { it.name == storedTheme } ?: ThemeMode.SYSTEM
 
+        // A v1–v3 document predates this key; `null` and unknown names both mean LUMA.
+        val launcherWallpaper = WallpaperMode.entries
+            .firstOrNull { it.name == preferences[LumaSettingsKeys.LAUNCHER_WALLPAPER] }
+            ?: WallpaperMode.LUMA
+
         val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION]
             ?: LumaSettings.CURRENT_SCHEMA_VERSION
         val schemaVersion = storedVersion.coerceAtMost(LumaSettings.CURRENT_SCHEMA_VERSION)
@@ -70,6 +75,7 @@ object LumaSettingsMapper {
             appearance = AppearanceSettings(
                 themeMode = themeMode,
                 dynamicColor = preferences[LumaSettingsKeys.DYNAMIC_COLOR] ?: true,
+                launcherWallpaper = launcherWallpaper,
             ),
             onboarding = OnboardingState(
                 completed = preferences[LumaSettingsKeys.ONBOARDING_COMPLETED] ?: false,
@@ -117,6 +123,7 @@ object LumaSettingsMapper {
 
         this[LumaSettingsKeys.THEME_MODE] = settings.appearance.themeMode.name
         this[LumaSettingsKeys.DYNAMIC_COLOR] = settings.appearance.dynamicColor
+        this[LumaSettingsKeys.LAUNCHER_WALLPAPER] = settings.appearance.launcherWallpaper.name
 
         this[LumaSettingsKeys.ONBOARDING_COMPLETED] = settings.onboarding.completed
         this[LumaSettingsKeys.ONBOARDING_VERSION] = settings.onboarding.completedVersion

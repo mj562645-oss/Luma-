@@ -1,0 +1,310 @@
+package com.luma.features.launcher
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.luma.core.database.homelayout.HomeItem
+import com.luma.core.database.homelayout.HomeLayoutDefaults
+import com.luma.core.database.homelayout.HomeLayoutSnapshot
+import com.luma.core.design.LumaSpacing
+import com.luma.core.glass.GlassNotification
+import com.luma.core.glass.LocalGlassMaterial
+import com.luma.core.preferences.WallpaperMode
+import com.luma.features.launcher.model.DropTarget
+import com.luma.features.launcher.model.DropTargetResolver
+import com.luma.features.launcher.model.DropZones
+import com.luma.features.launcher.model.HomeLayoutOps
+import com.luma.integrations.android.LauncherApp
+import kotlinx.coroutines.delay
+
+/** How long a toast-like notice stays up. */
+private const val NOTICE_MILLIS = 2_400L
+
+/**
+ * Luma's home screen.
+ *
+ * A paged, adaptive grid of app shortcuts fills the screen; a glass dock above the
+ * navigation bar holds up to [HomeLayoutSnapshot.DOCK_CAPACITY] apps and the button that
+ * opens the app drawer (search + every installed app). Swipe up on the pages or tap the
+ * dock button to open it; long-press an app there to pin it to the current page. On the
+ * grid, long-press and drag to rearrange; drop on the dock to mount an app there; drop on
+ * Remove to take it off the home screen. Long-press an empty part of the grid for Home
+ * settings (wallpaper, default Home, reset).
+ *
+ * Every change is computed by [HomeLayoutOps] (pure) and persisted as one whole-layout
+ * write, so what is on screen and what is stored can never drift.
+ *
+ * The screen knows nothing about Android: the activity hands it the layout snapshot, the
+ * app catalog, the wallpaper choice and callbacks, and whether Luma is the default Home.
+ * What it can do is exactly what those callbacks do.
+ */
+@Composable
+fun LauncherScreen(
+    layout: HomeLayoutSnapshot,
+    apps: List<LauncherApp>,
+    wallpaper: WallpaperMode,
+    isDefaultHome: Boolean,
+    canRequestHomeRole: Boolean,
+    onLaunch: (packageName: String) -> Boolean,
+    onLayoutChange: (items: List<HomeItem>) -> Unit,
+    onWallpaperChange: (mode: WallpaperMode) -> Unit,
+    onRequestHomeRole: () -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val material = LocalGlassMaterial.current
+    val density = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Adaptive grid: wider screens get a fifth column; rows follow the height left
+        // once the dock, the page dots, the page padding and the system bars have had
+        // theirs (each row costs its cell plus the gap under it).
+        val columns = if (maxWidth >= 600.dp) 5 else 4
+        val dockCapacity = if (screenWidthDp >= 380) HomeLayoutSnapshot.DOCK_CAPACITY else HomeLayoutSnapshot.DOCK_CAPACITY - 1
+        val rows = ((maxHeight - 136.dp) / (CELL_HEIGHT + GRID_GAP)).toInt().coerceIn(3, 8)
+        val pageCapacity = columns * rows
+        val cellWidth = (maxWidth - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns
+
+        val appsByPackage = remember(apps) { apps.associateBy { it.packageName } }
+        val pagerState = rememberPagerState(pageCount = { layout.pageCount })
+
+        val drag = remember { DragController() }
+        drag.items = layout.items
+        drag.onLayoutChange = onLayoutChange
+        drag.columns = columns
+        drag.rows = rows
+        drag.page = pagerState.settledPage
+        drag.pageCapacity = pageCapacity
+        drag.dockCapacity = dockCapacity
+
+        val onWallpaper = wallpaper == WallpaperMode.SYSTEM
+        val labelColor = if (onWallpaper) Color.White else material.contentColor
+        val labelShadow = if (onWallpaper) Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 6f) else null
+
+        var drawerOpen by rememberSaveable { mutableStateOf(false) }
+        var settingsOpen by rememberSaveable { mutableStateOf(false) }
+        var resetConfirm by rememberSaveable { mutableStateOf(false) }
+        var query by rememberSaveable { mutableStateOf("") }
+        var notice by remember { mutableStateOf<String?>(null) }
+
+        fun launch(packageName: String) {
+            val label = appsByPackage[packageName]?.label ?: packageName
+            if (!onLaunch(packageName)) notice = "Couldn't open $label"
+        }
+
+        BackHandler(enabled = resetConfirm || settingsOpen || drawerOpen) {
+            when {
+                resetConfirm -> resetConfirm = false
+                settingsOpen -> settingsOpen = false
+                else -> {
+                    drawerOpen = false
+                    query = ""
+                }
+            }
+        }
+
+        // Reconciliation with the catalog and the screen. Each effect writes only when
+        // something is actually off, so none of them can loop.
+        LaunchedEffect(layout.items, appsByPackage) {
+            // Only once the catalog is known: an empty catalog must never wipe the layout.
+            if (apps.isNotEmpty()) {
+                val pruned = HomeLayoutOps.prune(layout.items, appsByPackage.keys)
+                if (pruned.size != layout.items.size) onLayoutChange(pruned)
+            }
+        }
+        LaunchedEffect(layout.needsFirstRunLayout, apps, pageCapacity, dockCapacity) {
+            if (layout.needsFirstRunLayout && apps.isNotEmpty()) {
+                onLayoutChange(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity))
+            }
+        }
+        LaunchedEffect(layout.dockItems.size, dockCapacity, pageCapacity) {
+            if (layout.dockItems.size > dockCapacity) {
+                onLayoutChange(HomeLayoutOps.fitDock(layout.items, dockCapacity, pageCapacity))
+            }
+        }
+        LaunchedEffect(notice) {
+            if (notice != null) {
+                delay(NOTICE_MILLIS)
+                notice = null
+            }
+        }
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { drag.gridZone = it.boundsInRoot() }
+                    .pointerInput(Unit) {
+                        // Swipe up on the pages opens the app drawer.
+                        var accumulated = 0f
+                        val threshold = 48.dp.toPx()
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (accumulated < -threshold) drawerOpen = true
+                                accumulated = 0f
+                            },
+                            onDragCancel = { accumulated = 0f },
+                        ) { change, dy ->
+                            if (dy < 0) accumulated += dy
+                            change.consume()
+                        }
+                    },
+                beyondViewportPageCount = 0,
+            ) { page ->
+                HomeGridPage(
+                    items = layout.pageItems(page).filter { apps.isEmpty() || it.packageName in appsByPackage },
+                    appsByPackage = appsByPackage,
+                    columns = columns,
+                    rows = rows,
+                    cellWidth = cellWidth,
+                    labelColor = labelColor,
+                    labelShadow = labelShadow,
+                    drag = drag,
+                    onTap = ::launch,
+                    onLongPressEmpty = { settingsOpen = true },
+                    onOpenDrawer = { drawerOpen = true },
+                )
+            }
+
+            Spacer(Modifier.height(LumaSpacing.xs))
+            PageDots(count = layout.pageCount, current = pagerState.currentPage, color = labelColor)
+            Spacer(Modifier.height(LumaSpacing.sm))
+
+            HomeDock(
+                items = layout.dockItems.filter { apps.isEmpty() || it.packageName in appsByPackage },
+                capacity = dockCapacity,
+                appsByPackage = appsByPackage,
+                dragging = drag.current?.packageName,
+                drag = drag,
+                onTap = ::launch,
+                onOpenDrawer = { drawerOpen = true },
+            )
+            Spacer(Modifier.height(LumaSpacing.sm))
+        }
+
+        drag.current?.let { state ->
+            val target = DropTargetResolver.resolve(
+                pointer = state.pointer,
+                zones = DropZones(grid = drag.gridZone, dockSlots = drag.dockZone, remove = drag.removeZone),
+                columns = columns,
+                rows = rows,
+                page = pagerState.settledPage,
+                dockCapacity = dockCapacity,
+            )
+            RemoveTarget(
+                label = appsByPackage[state.packageName]?.label ?: "app",
+                hovered = target == DropTarget.Remove,
+                onPositioned = { drag.removeZone = it },
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().zIndex(2f),
+            )
+            DragGhost(
+                app = appsByPackage[state.packageName],
+                packageName = state.packageName,
+                pointer = state.pointer,
+                density = density,
+                modifier = Modifier.zIndex(3f),
+            )
+        }
+
+        AppDrawerSheet(
+            visible = drawerOpen,
+            apps = apps,
+            query = query,
+            onQueryChange = { query = it },
+            onDismiss = {
+                drawerOpen = false
+                query = ""
+            },
+            onOpen = { launch(it.packageName) },
+            onPin = { app ->
+                val next = HomeLayoutOps.add(layout.items, app.packageName, pagerState.settledPage, pageCapacity, dockCapacity)
+                if (next == layout.items) {
+                    notice = "${app.label} is already on your Home"
+                } else {
+                    onLayoutChange(next)
+                    notice = "Added ${app.label} to Home"
+                }
+            },
+            onOpenSettings = {
+                drawerOpen = false
+                settingsOpen = true
+            },
+            feedback = notice,
+        )
+
+        HomeSettingsSheet(
+            visible = settingsOpen,
+            wallpaper = wallpaper,
+            isDefaultHome = isDefaultHome,
+            canRequestHomeRole = canRequestHomeRole,
+            onDismiss = { settingsOpen = false },
+            onWallpaperChange = onWallpaperChange,
+            onRequestHomeRole = onRequestHomeRole,
+            onOpenHomeSettings = onOpenHomeSettings,
+            onResetRequest = { resetConfirm = true },
+        )
+
+        ResetDialog(
+            visible = resetConfirm,
+            appCount = apps.size,
+            onDismiss = { resetConfirm = false },
+            onConfirm = {
+                resetConfirm = false
+                settingsOpen = false
+                onLayoutChange(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity))
+                notice = "Home layout reset"
+            },
+        )
+
+        notice?.let { text ->
+            GlassNotification(
+                title = "Luma Home",
+                body = text,
+                visible = true,
+                onDismiss = { notice = null },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(LumaSpacing.md)
+                    .zIndex(4f),
+            )
+        }
+    }
+
+    // The drag's drop targets go away with the drag.
+    DisposableEffect(drag) {
+        onDispose { drag.cancel() }
+    }
+}

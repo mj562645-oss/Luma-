@@ -8,6 +8,19 @@ import com.luma.core.glass.capabilities.RenderingProfile
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
+ * What sits behind the launcher's home screens — and therefore which kind of glass it
+ * can draw.
+ *
+ *  - [LUMA]: Luma's own procedural backdrop, drawn inside its window, so glass surfaces
+ *    can blur it for real.
+ *  - [SYSTEM]: the live wallpaper, composited by the system *behind* Luma's window.
+ *    Android gives an app no access to that layer, so home-screen glass then uses the
+ *    simulated-depth material (legible tint, highlight, shadow — no blur). The settings
+ *    sheet says so; Luma does not pretend to blur what it cannot sample.
+ */
+enum class WallpaperMode { LUMA, SYSTEM }
+
+/**
  * App Glass master switches and dials — Settings → Appearance → App Glass.
  *
  * Everything here is local-only. Nothing in this object is ever uploaded, and the
@@ -41,6 +54,14 @@ data class AppGlassSettings(
     val perAppPresets: Map<String, GlassPreset> = emptyMap(),
 ) {
     /**
+     * The rendering profile to use: the stored override clamped against the device's
+     * real capabilities, or the device recommendation when the user chose "Auto". The
+     * one place Luma's shell and the launcher both resolve it, so they can never disagree.
+     */
+    fun effectiveProfile(capabilities: com.luma.core.glass.capabilities.GlassCapabilities, recommended: RenderingProfile): RenderingProfile =
+        capabilities.clamp(profileOverride ?: recommended)
+
+    /**
      * The dials the renderer should actually receive: [GlassPreset.apply] over the user's
      * dials, or a flat panel when App Glass is switched off. Pure, so "what does this
      * setting render?" is a unit test rather than a device experiment.
@@ -53,6 +74,8 @@ data class AppGlassSettings(
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    /** Phase 4. Backdrop behind the launcher's home screens; see [WallpaperMode]. */
+    val launcherWallpaper: WallpaperMode = WallpaperMode.LUMA,
 )
 
 /** First-run state. */
@@ -76,8 +99,9 @@ data class LumaSettings(
          *  - 2: adds `appGlass.preset` (additive; a v1 document reads as REGULAR).
          *  - 3: adds `appGlass.floatingControlsEnabled` and `appGlass.perAppPresets`
          *    (additive; a v2 document reads as off / empty).
+         *  - 4: adds `appearance.launcherWallpaper` (additive; a v3 document reads as LUMA).
          */
-        const val CURRENT_SCHEMA_VERSION = 3
+        const val CURRENT_SCHEMA_VERSION = 4
         /** Bumped when the onboarding copy changes enough to re-show it. */
         const val ONBOARDING_VERSION = 1
     }

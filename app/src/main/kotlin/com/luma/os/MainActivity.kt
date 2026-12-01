@@ -13,8 +13,9 @@ import com.luma.os.ui.LumaRoot
  * navigation bars — the material is supposed to feel like it floats over the whole
  * screen, not inside a letterboxed content area.
  *
- * Phase 1 has one activity by design; the launcher HOME activity (Phase 4) will be a
- * separate, exported activity in `:features:launcher`.
+ * Luma's Home is a second activity ([com.luma.os.launcher.LauncherActivity], Phase 4):
+ * the system starts it with no back stack when the user presses Home, which this
+ * activity's onboarding-and-settings shell must never be part of.
  */
 class MainActivity : ComponentActivity() {
 

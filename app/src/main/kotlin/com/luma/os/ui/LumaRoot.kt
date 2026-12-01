@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luma.core.actions.SettingsDestination
 import com.luma.core.design.AuroraBackdrop
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassNavigationItem
@@ -189,6 +190,7 @@ private fun MainShell(
                     onSelectProfile = { profile -> scope.launch { repository.setProfileOverride(profile) } },
                     onTuningChange = { tuning -> scope.launch { repository.setTuning(tuning) } },
                     onPresetChange = { preset -> scope.launch { repository.setPreset(preset) } },
+                    onOpenHome = { SystemIntents.launch(LumaGraph.appContext, SettingsDestination.LUMA_HOME) },
                 )
 
                 Destination.APP_GLASS -> AppGlassScreen(
@@ -240,7 +242,7 @@ private fun MainShell(
             items = listOf(
                 GlassNavigationItem(
                     id = Destination.HOME.name,
-                    label = "Home",
+                    label = "Playground",
                     icon = Icons.Filled.Home,
                     selected = selected == Destination.HOME,
                 ),

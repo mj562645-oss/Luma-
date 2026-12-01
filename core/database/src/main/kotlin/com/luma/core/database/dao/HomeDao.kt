@@ -35,6 +35,17 @@ interface HomeDao {
     @Update
     suspend fun updateItem(item: HomeItemEntity)
 
+    /**
+     * Updates the layout row in place. Never `upsertLayout` an existing row: its
+     * `REPLACE` conflict strategy deletes and re-inserts the parent, and the foreign
+     * key cascade would wipe every item beneath it.
+     */
+    @Update
+    suspend fun updateLayout(layout: HomeLayoutEntity)
+
+    @Query("SELECT COUNT(*) FROM home_items WHERE layoutId = :layoutId")
+    suspend fun countItems(layoutId: String): Int
+
     @Query("SELECT * FROM widget_configurations ORDER BY updatedAt DESC")
     fun observeWidgetConfigurations(): Flow<List<WidgetConfigurationEntity>>
 

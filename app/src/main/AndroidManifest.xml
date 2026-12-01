@@ -12,6 +12,23 @@
     <!-- Package visibility for API 30+: Luma OS binds the assistant by explicit component. -->
     <queries>
         <package android:name="com.luma.assistant" />
+
+        <!--
+          Launcher (Phase 4). MAIN/LAUNCHER lists the apps the home screen shows;
+          MAIN/HOME lets the pre-Android-10 default-Home check resolve honestly when a
+          device has no RoleManager. QUERY_ALL_PACKAGES comes from :features:launcher
+          (declared there with its rationale) and merges in: a home screen must see every
+          installed app, including those without a launcher icon; Luma has no network
+          permission, so the list can never leave the device.
+        -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <!--
@@ -57,6 +74,35 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Luma's Home (Phase 4). MAIN/HOME/DEFAULT is what makes Luma eligible as the
+          default launcher: Android only offers it once the user picks it (via the HOME
+          role dialog on Android 10+, or Home settings before). The explicit action is
+          Luma's own contract (com.luma.os.action.HOME, package-bound) so Settings and
+          other Luma screens can open Home without relying on which launcher is default.
+          singleTask + stateNotNeeded: Home is the root of its task and can be recreated
+          by the system without saved state.
+        -->
+        <activity
+            android:name=".launcher.LauncherActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Luma.Launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.luma.os.action.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
     </application>

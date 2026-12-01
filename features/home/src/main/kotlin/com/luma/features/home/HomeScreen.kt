@@ -38,6 +38,7 @@ import com.luma.core.glass.GlassChoiceGroup
 import com.luma.core.glass.GlassChoiceOption
 import com.luma.core.glass.GlassDialog
 import com.luma.core.glass.GlassBottomSheet
+import com.luma.core.glass.GlassIconButton
 import com.luma.core.glass.GlassIconContainer
 import com.luma.core.glass.GlassInfoCard
 import com.luma.core.glass.GlassNotification
@@ -86,6 +87,7 @@ fun HomeScreen(
     onSelectProfile: (RenderingProfile) -> Unit,
     onTuningChange: (GlassTuning) -> Unit,
     onPresetChange: (GlassPreset) -> Unit,
+    onOpenHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -118,6 +120,11 @@ fun HomeScreen(
         GlassToolbar(
             title = "Glass Playground",
             actions = {
+                GlassIconButton(
+                    icon = Icons.Filled.Home,
+                    contentDescription = "Open Luma Home",
+                    onClick = onOpenHome,
+                )
                 GlassIconContainer(
                     icon = Icons.Filled.Info,
                     contentDescription = null,
