@@ -3,21 +3,17 @@ package com.luma.features.keyboard
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Keyboard**.
+ * Luma OS module — **Keyboard** (Phase 5).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * `LumaInputMethodService` is a real `InputMethodService`: Compose-rendered keys,
+ * one-shot shift, a symbols layout, an emoji panel, a clipboard panel, suggestions
+ * from the user's own committed words (off until the user switches learning on), and
+ * haptic/sound feedback. Android binds it only after the user enables "Luma Keyboard"
+ * in system settings and selects it; Luma never switches the IME itself. Everything
+ * typed is handled on-device — no dictionary download, no network, no account.
  *
- * Planned responsibilities (Phase 5):
- *
- *  - InputMethodService host
- *  - Glass key layouts
- *  - Clipboard and emoji surfaces
- *  - On-device suggestion architecture
- *
- * Dependencies flow inward only: this module may depend on `:core:*` but never on
- * another feature module. See docs/ARCHITECTURE.md.
+ * Dependencies flow inward only: this module may depend on `:core:*` and
+ * `:integrations:*` but never on another feature module. See docs/ARCHITECTURE.md.
  */
 object KeyboardModule : LumaModuleDescriptor {
 
@@ -29,9 +25,9 @@ object KeyboardModule : LumaModuleDescriptor {
 
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
-        "InputMethodService host",
-        "Glass key layouts",
-        "Clipboard and emoji surfaces",
-        "On-device suggestion architecture",
+        "InputMethodService host bound by the system only after user enablement",
+        "Compose key layouts (letters, symbols, emoji, clipboard) and one-shot shift",
+        "Suggestions from the user's own committed words (opt-in, bounded, on-device, clearable)",
+        "Key feedback (haptics, sound) and height from Luma's settings document",
     )
 }

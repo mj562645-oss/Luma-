@@ -285,15 +285,18 @@ class LumaSettingsMapperTest {
 
     @Test
     fun `a v4 document reads ambient defaults and v5 round trips`() {
-        val v4 = LumaSettingsMapper.toPreferences(LumaSettings(schemaVersion = 4)).toMutablePreferences().apply {
-            remove(LumaSettingsKeys.AMBIENT_BACKGROUND)
-            remove(LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON)
-        }
+        val v4 = documentWithout(
+            LumaSettingsKeys.AMBIENT_BACKGROUND,
+            LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON,
+        )
         val read = LumaSettingsMapper.fromPreferences(v4)
         assertEquals(AmbientBackground.PLAIN, read.ambient.background)
         assertFalse(read.ambient.keepScreenOn)
 
-        val unknown = v4.toMutablePreferences().apply { this[LumaSettingsKeys.AMBIENT_BACKGROUND] = "AURORA_ANIMATED" }
+        val unknown = mutablePreferencesOf<Nothing, Any>().apply {
+            putAll(v4)
+            this[LumaSettingsKeys.AMBIENT_BACKGROUND] = "AURORA_ANIMATED"
+        }
         assertEquals(AmbientBackground.PLAIN, LumaSettingsMapper.fromPreferences(unknown).ambient.background)
 
         val stored = LumaSettingsMapper.toPreferences(
@@ -304,4 +307,28 @@ class LumaSettingsMapperTest {
         assertTrue(restored.ambient.keepScreenOn)
         assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
     }
+
+    @Test
+    fun `a v5 document reads keyboard defaults and v6 clamps the height`() {
+        val v5 = documentWithout(
+            LumaSettingsKeys.KEYBOARD_HEIGHT_DP,
+            LumaSettingsKeys.KEYBOARD_HAPTICS,
+            LumaSettingsKeys.KEYBOARD_LEARN_WORDS,
+        )
+        val read = LumaSettingsMapper.fromPreferences(v5)
+        assertEquals(KeyboardSettings(), read.keyboard)
+        assertFalse("learning must be opt-in", read.keyboard.learnWords)
+
+        val absurd = LumaSettingsMapper.toPreferences(LumaSettings(keyboard = KeyboardSettings(heightDp = 9_999, learnWords = true)))
+        val restored = LumaSettingsMapper.fromPreferences(absurd)
+        assertEquals(KeyboardSettings.MAX_HEIGHT_DP, restored.keyboard.heightDp)
+        assertTrue(restored.keyboard.learnWords)
+    }
+
+    /** A document as an older build would have left it: current shape minus the given keys. */
+    private fun documentWithout(vararg keys: androidx.datastore.preferences.core.Preferences.Key<*>): androidx.datastore.preferences.core.Preferences =
+        mutablePreferencesOf<Nothing, Any>().apply {
+            putAll(LumaSettingsMapper.toPreferences(LumaSettings()))
+            keys.forEach { remove(it) }
+        }
 }

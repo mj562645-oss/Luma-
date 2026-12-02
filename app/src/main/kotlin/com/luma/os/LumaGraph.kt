@@ -30,6 +30,9 @@ import com.luma.core.database.gestures.RoomGestureBindingRepository
 import com.luma.core.database.notifications.NotificationPreferenceRepository
 import com.luma.core.database.notifications.RoomNotificationPreferenceRepository
 import com.luma.features.notifications.NotificationsViewModel
+import com.luma.features.keyboard.KeyboardSettingsSource
+import com.luma.features.keyboard.LumaKeyboardSettingsSource
+import java.io.File
 import com.luma.integrations.media.AndroidMediaSessionController
 import com.luma.integrations.media.MediaSessionController
 import com.luma.integrations.notifications.LumaNotificationListener
@@ -156,6 +159,10 @@ object LumaGraph {
     lateinit var media: MediaSessionController
         private set
 
+    /** Phase 5. The IME's view of the keyboard settings, installed for the same-process service. */
+    lateinit var keyboardSettings: LumaKeyboardSettingsSource
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -185,6 +192,11 @@ object LumaGraph {
             controlTiles = RoomControlTileRepository(database)
             gestureBindings = RoomGestureBindingRepository(database)
             notificationPreferences = RoomNotificationPreferenceRepository(database)
+            keyboardSettings = LumaKeyboardSettingsSource(
+                settings,
+                File(appContext.filesDir, "keyboard/learned_words.txt"),
+            )
+            KeyboardSettingsSource.installed = keyboardSettings
             media = AndroidMediaSessionController(
                 context = appContext,
                 listenerComponent = android.content.ComponentName(appContext, LumaNotificationListener::class.java),

@@ -55,7 +55,7 @@ object ModuleInventory {
         implemented(GesturesModule)
         implemented(AmbientModule)
         implemented(NotificationsModule)
-        scaffold(KeyboardModule)
+        implemented(KeyboardModule)
         scaffold(WidgetsModule)
         implemented(NotificationIntegrationModule)
         implemented(MediaIntegrationModule)

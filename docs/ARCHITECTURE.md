@@ -209,6 +209,26 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 
 ---
 
+### Phase 5 feature modules
+
+| Module | Responsibility | Depends on |
+| --- | --- | --- |
+| `features:control-center` | Quick tiles, brightness / volume sliders, media card; policy for which controls are real toggles vs. system panels | `core:*`, `integrations:android`, `integrations:media` |
+| `features:gestures` | Gesture → target catalog, binding persistence, permission-aware routing | `core:*`, `integrations:android` |
+| `features:ambient` | Clock formatting, minute tick, battery summary, background choice | `core:*`, `integrations:android` |
+| `features:notifications` | Grouping by app, per-app show-in-Luma, history, authorisation card | `core:*`, `integrations:notifications` |
+| `features:keyboard` | `InputMethodService` host, Compose key layouts, `KeyboardController` (pure), learned-word suggestions | `core:common`, `core:preferences` |
+
+| Integration module | Responsibility |
+| --- | --- |
+| `integrations:notifications` | `NotificationListenerService` + `NotificationFeed` (process-wide `StateFlow`, PendingIntents kept inside), snapshot mapping |
+| `integrations:media` | `MediaSessionController` over `MediaSessionManager`; visible only with notification access |
+| `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `AndroidActionDispatcher`, `GestureRouter` collaborators |
+
+Settings schema v5 added `ambient.*`; v6 added `keyboard.*` (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
+
+The IME composes into a window with no Activity. Like the overlay in Phase 3 it installs its own `LifecycleOwner`/`SavedStateRegistryOwner` (`KeyboardHost`), and it reads settings through a `KeyboardSettingsSource` that the app's composition root installs at startup (`LumaGraph`); the DataStore file is process-wide, so app and IME see the same document.
+
 ## 4. Data flow for a settings change
 
 ```

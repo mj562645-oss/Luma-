@@ -92,6 +92,24 @@ data class AmbientSettings(
     val keepScreenOn: Boolean = false,
 )
 
+/**
+ * Phase 5. Luma Keyboard preferences. Learning the user's words is off by default: it
+ * is the only setting that stores what the user typed, and only on this device.
+ */
+data class KeyboardSettings(
+    val heightDp: Int = 260,
+    val hapticFeedback: Boolean = true,
+    val soundOnKeyPress: Boolean = false,
+    /** Learn committed words for suggestions (on-device, bounded, clearable). Default off. */
+    val learnWords: Boolean = false,
+    val showClipboardKey: Boolean = true,
+) {
+    companion object {
+        const val MIN_HEIGHT_DP = 200
+        const val MAX_HEIGHT_DP = 340
+    }
+}
+
 /** First-run state. */
 data class OnboardingState(
     val completed: Boolean = false,
@@ -105,6 +123,7 @@ data class LumaSettings(
     val appGlass: AppGlassSettings = AppGlassSettings(),
     val appearance: AppearanceSettings = AppearanceSettings(),
     val ambient: AmbientSettings = AmbientSettings(),
+    val keyboard: KeyboardSettings = KeyboardSettings(),
     val onboarding: OnboardingState = OnboardingState(),
 ) {
     companion object {
@@ -117,8 +136,10 @@ data class LumaSettings(
          *  - 4: adds `appearance.launcherWallpaper` (additive; a v3 document reads as LUMA).
          *  - 5: adds `ambient.background` and `ambient.keepScreenOn` (additive; a v4
          *    document reads as PLAIN / off).
+         *  - 6: adds the `keyboard.*` block (additive; a v5 document reads as defaults,
+         *    learning off).
          */
-        const val CURRENT_SCHEMA_VERSION = 5
+        const val CURRENT_SCHEMA_VERSION = 6
         /** Bumped when the onboarding copy changes enough to re-show it. */
         const val ONBOARDING_VERSION = 1
     }

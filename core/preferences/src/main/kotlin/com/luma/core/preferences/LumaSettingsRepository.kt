@@ -56,5 +56,8 @@ interface LumaSettingsRepository {
 
     suspend fun setAmbientKeepScreenOn(keepOn: Boolean)
 
+    /** Phase 5. */
+    suspend fun updateKeyboard(transform: (KeyboardSettings) -> KeyboardSettings)
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 }

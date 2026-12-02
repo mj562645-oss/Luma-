@@ -104,6 +104,10 @@ class DataStoreLumaSettingsRepository(
         updateAmbient { it.copy(keepScreenOn = keepOn) }
     }
 
+    override suspend fun updateKeyboard(transform: (KeyboardSettings) -> KeyboardSettings) {
+        mutate { it.copy(keyboard = transform(it.keyboard)) }
+    }
+
     override suspend fun setDynamicColor(enabled: Boolean) {
         updateAppearance { it.copy(dynamicColor = enabled) }
     }

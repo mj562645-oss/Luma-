@@ -67,7 +67,13 @@ and self-describing module descriptor exist, and nothing pretends to work.
 | **Phase 4** — exported HOME activity (`app` `LauncherActivity`): MAIN/HOME/DEFAULT + `com.luma.os.action.HOME`, HOME role via `RoleManager` on Android 10+ with the system Home settings as the pre-10 fallback (`integrations:android`) | ✅ Implemented — Android shows Luma as a Home choice only after the user picks it |
 | **Phase 4** — Home settings: wallpaper source (Luma Aurora, blurred · or device live wallpaper, which an app cannot blur — said so), reset layout with confirmation, default Home | ✅ Implemented |
 | **Phase 4** — settings v4: `launcherWallpaper` (`core:preferences`) | ✅ Implemented |
-| Control Center, Notifications, Keyboard, Widgets, Gestures, Ambient | ⬜ Scaffolded (Phase 5) |
+| **Phase 5.1** — Control Center (`features:control-center`): glass sheet with 4+ quick tiles (flashlight / DND / auto-rotate really toggle; Wi-Fi / Bluetooth / airplane / battery saver open their system panels on Android 10+), brightness (needs Modify system settings) and media volume; tiles persisted in Room (`core:database` `control_tiles`) | ✅ Implemented |
+| **Phase 5.1** — Gestures (`features:gestures`): swipe-down / double-tap on Luma's Home bound to Control Center / Notifications / Ambient / Luma settings / default Home, permission-aware, persisted (`gesture_bindings`) | ✅ Implemented |
+| **Phase 5.1** — Ambient (`features:ambient`, `app` `AmbientActivity`): low-power clock for a device on a desk, one update per minute, plain / dim-gradient background, optional keep-screen-on only while shown; **not** an always-on display | ✅ Implemented |
+| **Phase 5.2** — Notifications (`integrations:notifications`, `features:notifications`): real `NotificationListenerService` bound only after notification access; glass cards grouped by app newest-first; per-app show-in-Luma (`notification_preferences`); bounded clearable on-device history of dismissed items; open/dismiss through the system; no reply or sound claims | ✅ Implemented — needs notification access |
+| **Phase 5.2** — Media (`integrations:media`): other apps' sessions via `MediaSessionManager` (needs the same grant), now-playing + transport in the Control Center, `MediaCommand` action wired | ✅ Implemented — needs notification access |
+| **Phase 5.3** — Keyboard (`features:keyboard`): real `InputMethodService`, Compose keys (letters / symbols / emoji / clipboard), one-shot shift, editor-aware Enter, opt-in learned-word suggestions (bounded file, on-device, clearable), haptics / sound / height from settings v6 | ✅ Implemented — user enables it in system settings |
+| Widgets | ⬜ Scaffolded (Phase 5.4) |
 | Launcher folders and home-screen widgets | ⬜ Not yet (widgets arrive with the Phase 5 widgets module) |
 | Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Scaffolded (Phase 7) — needs a privileged position; kept out of the ordinary APK |
 | Restyling a third-party app's own UI | — | Not possible without that app integrating the Luma SDK; never claimed. See `docs/GLASS_LAYER.md` |
@@ -173,7 +179,17 @@ machine satisfy this automatically.
    contradicting the documented rule; `GlassMaterialMathTest` pins both zero and the
    `[min, max]` range for non-zero requests.
 
-### What the Phase 4 build adds
+### What the Phase 5 build adds
+
+Phase 5 is being delivered in sub-phases, one feature set at a time; each is committed and documented as it lands.
+
+**5.1 — Control Center, Gestures, Ambient.** Luma's Control Center is honest about what an app may do on a ordinary device: flashlight, Do Not Disturb and auto-rotate really toggle; Wi-Fi, Bluetooth, airplane mode and battery saver open their system panels (Android 10+); brightness needs "Modify system settings" and falls back to the Display panel; media volume always works. Tiles persist in Room. Luma's Home gets two bindable gestures (swipe down, double tap) and an Ambient clock screen that redraws once a minute and never takes a wake lock.
+
+**5.2 — Notifications and media.** A real `NotificationListenerService`, bound by Android only after the user grants notification access, feeds a glass list grouped by app. Each app can be hidden in Luma without touching the system shade; items Luma saw dismissed go into a bounded, clearable, on-device history. Opening uses the notification's own `PendingIntent`, dismissing uses the listener API, and Luma says plainly that it cannot reply or change another app's sounds. The same grant lets `MediaSessionManager` show now-playing and transport in the Control Center and serve `MediaCommand` gestures.
+
+**5.3 — Keyboard.** A real `InputMethodService` with Compose-rendered keys: QWERTY letters with one-shot shift, a symbols layout, a curated emoji panel and a clipboard panel; Enter follows the editor's action. Suggestions come only from words the user has committed, only after switching learning on, kept in a bounded file on-device, clearable from the Keyboard settings. Height, haptics and sound follow Luma's settings (schema v6). Android binds the keyboard only after the user enables "Luma Keyboard" and selects it; Luma never switches the IME itself.
+
+
 
 1. **A launcher that is a real Home.** `LauncherActivity` (`:app`) is an exported
    `MAIN`/`HOME`/`DEFAULT` activity with `singleTask` + `stateNotNeeded`, plus the

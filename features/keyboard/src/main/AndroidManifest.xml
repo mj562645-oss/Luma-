@@ -1,3 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- com.luma.features.keyboard -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The IME is bound only after the user enables Luma Keyboard in system Settings and
+         selects it; Luma cannot enable itself as an input method. No permissions are requested. -->
+    <application>
+        <service
+            android:name="com.luma.features.keyboard.LumaInputMethodService"
+            android:label="Luma Keyboard"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+    </application>
+</manifest>

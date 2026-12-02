@@ -55,7 +55,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class Destination {
-    HOME, APP_GLASS, ABOUT, SETTINGS, GESTURES;
+    HOME, APP_GLASS, ABOUT, SETTINGS, GESTURES, KEYBOARD;
 
     companion object {
         /** The tab an in-app settings destination opens; `null` for activities and sheets. */
@@ -63,6 +63,7 @@ private enum class Destination {
             SettingsDestination.APP_GLASS -> APP_GLASS
             SettingsDestination.ABOUT -> ABOUT
             SettingsDestination.GESTURES -> GESTURES
+            SettingsDestination.KEYBOARD -> KEYBOARD
             SettingsDestination.LUMA_SETTINGS -> SETTINGS
             else -> null
         }
@@ -91,6 +92,12 @@ private fun settingsEntries(): List<SettingsEntry> = listOf(
         caveat = "Android does not let an app draw with the screen off; this is not an always-on display.",
     ),
     SettingsEntry(SettingsDestination.GESTURES, "Gestures", "What a swipe down or double-tap on Luma's Home does"),
+    SettingsEntry(
+        SettingsDestination.KEYBOARD,
+        "Keyboard",
+        "Luma Keyboard: height, key feedback, learned-word suggestions, clipboard",
+        caveat = "Android binds a keyboard only after you enable it in system settings; Luma does not switch it for you.",
+    ),
 )
 
 /**
@@ -290,6 +297,11 @@ private fun MainShell(
                         onBack = { selected = Destination.SETTINGS },
                     )
                 }
+
+                Destination.KEYBOARD -> com.luma.features.keyboard.KeyboardSettingsScreen(
+                    source = LumaGraph.keyboardSettings,
+                    onBack = { selected = Destination.SETTINGS },
+                )
 
                 Destination.ABOUT -> AboutScreen(
                     appVersion = BuildConfig.VERSION_NAME,

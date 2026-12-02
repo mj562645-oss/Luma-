@@ -60,6 +60,16 @@ object LumaSettingsMapper {
             ?: AmbientBackground.PLAIN
         val keepScreenOn = preferences[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] ?: false
 
+        // A v1–v5 document predates the keyboard block; every missing key is a default.
+        val keyboard = KeyboardSettings(
+            heightDp = (preferences[LumaSettingsKeys.KEYBOARD_HEIGHT_DP] ?: KeyboardSettings().heightDp)
+                .coerceIn(KeyboardSettings.MIN_HEIGHT_DP, KeyboardSettings.MAX_HEIGHT_DP),
+            hapticFeedback = preferences[LumaSettingsKeys.KEYBOARD_HAPTICS] ?: true,
+            soundOnKeyPress = preferences[LumaSettingsKeys.KEYBOARD_SOUND] ?: false,
+            learnWords = preferences[LumaSettingsKeys.KEYBOARD_LEARN_WORDS] ?: false,
+            showClipboardKey = preferences[LumaSettingsKeys.KEYBOARD_CLIPBOARD_KEY] ?: true,
+        )
+
         val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION]
             ?: LumaSettings.CURRENT_SCHEMA_VERSION
         val schemaVersion = storedVersion.coerceAtMost(LumaSettings.CURRENT_SCHEMA_VERSION)
@@ -84,6 +94,7 @@ object LumaSettingsMapper {
                 launcherWallpaper = launcherWallpaper,
             ),
             ambient = AmbientSettings(background = ambientBackground, keepScreenOn = keepScreenOn),
+            keyboard = keyboard,
             onboarding = OnboardingState(
                 completed = preferences[LumaSettingsKeys.ONBOARDING_COMPLETED] ?: false,
                 completedVersion = preferences[LumaSettingsKeys.ONBOARDING_VERSION] ?: 0,
@@ -134,6 +145,15 @@ object LumaSettingsMapper {
 
         this[LumaSettingsKeys.AMBIENT_BACKGROUND] = settings.ambient.background.name
         this[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] = settings.ambient.keepScreenOn
+
+        this[LumaSettingsKeys.KEYBOARD_HEIGHT_DP] = settings.keyboard.heightDp.coerceIn(
+            KeyboardSettings.MIN_HEIGHT_DP,
+            KeyboardSettings.MAX_HEIGHT_DP,
+        )
+        this[LumaSettingsKeys.KEYBOARD_HAPTICS] = settings.keyboard.hapticFeedback
+        this[LumaSettingsKeys.KEYBOARD_SOUND] = settings.keyboard.soundOnKeyPress
+        this[LumaSettingsKeys.KEYBOARD_LEARN_WORDS] = settings.keyboard.learnWords
+        this[LumaSettingsKeys.KEYBOARD_CLIPBOARD_KEY] = settings.keyboard.showClipboardKey
 
         this[LumaSettingsKeys.ONBOARDING_COMPLETED] = settings.onboarding.completed
         this[LumaSettingsKeys.ONBOARDING_VERSION] = settings.onboarding.completedVersion

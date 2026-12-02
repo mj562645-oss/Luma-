@@ -47,6 +47,13 @@ internal object LumaSettingsKeys {
     val AMBIENT_BACKGROUND: Preferences.Key<String> = stringPreferencesKey("ambient_background")
     val AMBIENT_KEEP_SCREEN_ON: Preferences.Key<Boolean> = booleanPreferencesKey("ambient_keep_screen_on")
 
+    /** Phase 5. Keyboard; missing keys read as [KeyboardSettings] defaults. */
+    val KEYBOARD_HEIGHT_DP: Preferences.Key<Int> = intPreferencesKey("keyboard_height_dp")
+    val KEYBOARD_HAPTICS: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_haptics")
+    val KEYBOARD_SOUND: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_sound")
+    val KEYBOARD_LEARN_WORDS: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_learn_words")
+    val KEYBOARD_CLIPBOARD_KEY: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_clipboard_key")
+
     val ONBOARDING_COMPLETED: Preferences.Key<Boolean> = booleanPreferencesKey("onboarding_completed")
     val ONBOARDING_VERSION: Preferences.Key<Int> = intPreferencesKey("onboarding_version")
 
