@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- com.luma.integrations.appwidget -->
+<manifest>
+    <!--
+      Android 11+ package visibility: the widget picker lists the widgets other apps
+      offer, which means asking AppWidgetManager for every provider. Declaring the
+      APPWIDGET_UPDATE intent here is how a host says so; nothing else is queried.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
+    </queries>
+</manifest>

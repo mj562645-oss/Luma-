@@ -144,7 +144,15 @@ class LauncherActivity : ComponentActivity() {
                                 onOpenHomeSettings = ::openSystemHomeSettings,
                                 onOpenGestures = { graph.inAppRouter.open(SettingsDestination.GESTURES) },
                                 onGesture = ::onGesture,
-                                widgetStrip = { page -> HomeWidgetStrip(page = page) },
+                                widgetStrip = { page ->
+                                    HomeWidgetStrip(
+                                        page = page,
+                                        onOpenWidgets = {
+                                            widgetsPage = page
+                                            widgetsVisible = true
+                                        },
+                                    )
+                                },
                                 onOpenWidgets = { page ->
                                     widgetsPage = page
                                     widgetsVisible = true

@@ -236,7 +236,7 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 | `features:ambient` | Clock formatting, minute tick, battery summary, background choice | `core:*`, `integrations:android` |
 | `features:notifications` | Grouping by app, per-app show-in-Luma, history, authorisation card | `core:*`, `integrations:notifications` |
 | `features:keyboard` | `InputMethodService` host, Compose key layouts, `KeyboardController` (pure), learned-word suggestions | `core:common`, `core:preferences` |
-| `features:widgets` | Clock / Calendar / Battery / Media widgets, per-page placement, `WidgetsViewModel` (reads only while Home is resumed) | `core:*`, `integrations:android`, `integrations:media` |
+| `features:widgets` | Clock / Calendar / Battery / Media widgets, per-page placement, `WidgetsViewModel` (reads only while Home is resumed); a `hosted` slot in the strip and a "From other apps" section in the picker for widgets hosted through `integrations:appwidget` (Phase 9) | `core:*`, `integrations:android`, `integrations:media`, `integrations:appwidget` |
 
 | Integration module | Responsibility |
 | --- | --- |
@@ -244,6 +244,7 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 | `integrations:media` | `MediaSessionController` over `MediaSessionManager`; visible only with notification access |
 | `integrations:alarms` | `AlarmClockIntents` (alarm/timer/show → clock app), `ExactAlarmAccess` + pure `ExactAlarmPolicy`, `AndroidActionScheduler` → non-exported `ScheduledActionReceiver` → `ScheduledActionHandler` (installed by the app with the `ActionDispatcher`), `RenderingSchedulePlanner` (pure), `ScheduleCoordinator` |
 | `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `CalendarReader` (`CalendarContract.Instances`, read-only, empty without READ_CALENDAR), `AndroidActionDispatcher`, `GestureRouter` collaborators |
+| `integrations:appwidget` (Phase 9) | `AppWidgetHosting` boundary + `AndroidAppWidgetHosting` over a real `AppWidgetHost`: offers (`getInstalledProviders`, `<queries>` APPWIDGET_UPDATE), allocate / `bindAppWidgetIdIfAllowed` → else `ACTION_APPWIDGET_BIND` for the system dialog, `ACTION_APPWIDGET_CONFIGURE` when the widget has a setup screen, `HostedAppWidgetView` (long-press reaches the host), size options, listening only while Home is resumed; pure `HostedWidgetOptions` codec, `HostedWidgetSizing` (provider px → dp), `AppWidgetOffers.group` |
 
 `features:launcher` exposes two slots the app fills — `widgetStrip(page)` (composed above the pager; its measured height is subtracted from the grid's row count, and `HomeLayoutOps.fitPages` reflows apps onto later pages so nothing is hidden) and `onOpenWidgets(page)` (long-press menu → picker). The launcher never depends on `features:widgets`.
 

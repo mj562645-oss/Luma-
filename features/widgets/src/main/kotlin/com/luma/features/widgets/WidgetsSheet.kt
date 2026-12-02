@@ -27,13 +27,16 @@ import com.luma.core.permissions.PermissionId
 import com.luma.features.widgets.model.PAGE_CELLS
 import com.luma.features.widgets.model.WidgetGeometry
 import com.luma.features.widgets.model.WidgetKind
+import com.luma.integrations.appwidget.AppWidgetOffer
+import com.luma.integrations.appwidget.HostedWidgetOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 
 /**
- * The widget picker for one Home page: what is on the page (remove, widen) and what can
- * be added. A kind that needs a permission says so before it is added; nothing is drawn
- * as if it worked without one.
+ * The widget picker for one Home page: what is on the page (remove, widen), Luma's own
+ * widgets, and — when the host provides [hostedOffers] — the widgets other apps publish,
+ * which Android hosts for real (it asks for permission the first time). A kind that needs
+ * a permission says so before it is added; nothing is drawn as if it worked without one.
  */
 @Composable
 fun WidgetsSheet(
@@ -46,9 +49,15 @@ fun WidgetsSheet(
     onRequestPermission: (PermissionId) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Other apps' widgets, grouped by app (see `AppWidgetOffers.group`). Empty while loading or when none exist. */
+    hostedOffers: List<Pair<String, List<AppWidgetOffer>>> = emptyList(),
+    /** True until the host has read the providers, so "none" is not claimed prematurely. */
+    hostedLoading: Boolean = false,
+    onAddHosted: (AppWidgetOffer) -> Unit = {},
 ) {
     val onPage = state.onPage(page)
     val used = onPage.sumOf { it.widthCells }
+    val roomForHosted = used == 0
 
     GlassBottomSheet(visible = visible, onDismissRequest = onDismiss, modifier = modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = LumaSpacing.lg), verticalAlignment = Alignment.CenterVertically) {
@@ -81,7 +90,7 @@ fun WidgetsSheet(
                 }
             }
             items(onPage, key = { it.id }) { configuration ->
-                PlacedWidget(configuration, onRemove, onResize)
+                PlacedWidget(configuration, onRemove, onResize, hosted = configuration.kind == HostedWidgetOptions.KIND)
                 Spacer(Modifier.height(LumaSpacing.sm))
             }
 
@@ -100,10 +109,56 @@ fun WidgetsSheet(
                 Spacer(Modifier.height(LumaSpacing.sm))
             }
             item {
-                Spacer(Modifier.height(LumaSpacing.xs))
+                Spacer(Modifier.height(LumaSpacing.sm))
+                GlassSectionHeader(title = "From other apps")
+                Spacer(Modifier.height(LumaSpacing.sm))
                 Text(
-                    text = "Luma's widgets are drawn by Luma from the device's own clock, calendar, battery and " +
-                        "media sessions. Hosting other apps' widgets is not available in this build.",
+                    text = "Widgets other apps publish, hosted by Luma through Android's own widget system. " +
+                        "Android asks for your permission the first time; the widget's app draws its content, " +
+                        "full width at its minimum height. Remove it from this list or by long-pressing it on the page.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (hostedLoading) {
+                    Spacer(Modifier.height(LumaSpacing.sm))
+                    Text(
+                        text = "Looking for widgets…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (hostedOffers.isEmpty()) {
+                    Spacer(Modifier.height(LumaSpacing.sm))
+                    Text(
+                        text = "No other app on this device offers a home-screen widget.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!roomForHosted && hostedOffers.isNotEmpty()) {
+                    Spacer(Modifier.height(LumaSpacing.sm))
+                    Text(
+                        text = "Another app's widget needs the whole row — remove what is on this page first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.height(LumaSpacing.md))
+            }
+            hostedOffers.forEach { (app, widgets) ->
+                item(key = "app:$app") {
+                    GlassSectionHeader(title = app)
+                    Spacer(Modifier.height(LumaSpacing.xs))
+                }
+                items(widgets, key = { it.provider }) { offer ->
+                    AddableHostedWidget(offer = offer, fits = roomForHosted, onAdd = { onAddHosted(offer) })
+                    Spacer(Modifier.height(LumaSpacing.sm))
+                }
+            }
+            item {
+                Spacer(Modifier.height(LumaSpacing.sm))
+                Text(
+                    text = "Luma's widgets above are drawn by Luma from the device's own clock, calendar, battery and " +
+                        "media sessions. Other apps' widgets are the real thing, drawn by their own app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -114,24 +169,64 @@ fun WidgetsSheet(
 }
 
 @Composable
-private fun PlacedWidget(configuration: WidgetConfiguration, onRemove: (String) -> Unit, onResize: (String) -> Unit) {
+private fun PlacedWidget(configuration: WidgetConfiguration, onRemove: (String) -> Unit, onResize: (String) -> Unit, hosted: Boolean) {
     val kind = WidgetKind.fromName(configuration.kind)
+    val (hostedLabel, hostedApp) = HostedWidgetOptions.names(configuration.options)
     GlassCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(LumaSpacing.md), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text = kind?.label ?: configuration.kind, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = "${configuration.widthCells} × ${configuration.heightCells} cells",
+                    text = if (hosted) listOfNotNull(hostedLabel, hostedApp).joinToString(" · ") else kind?.label ?: configuration.kind,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = if (hosted) {
+                        "Full row · hosted by Android${if (hostedApp == null) "" else " · from $hostedApp"}"
+                    } else {
+                        "${configuration.widthCells} × ${configuration.heightCells} cells"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            GlassButton(onClick = { onResize(configuration.id) }) { Text(text = "Widen") }
-            Spacer(Modifier.padding(LumaSpacing.xs))
+            if (!hosted) {
+                GlassButton(onClick = { onResize(configuration.id) }) { Text(text = "Widen") }
+                Spacer(Modifier.padding(LumaSpacing.xs))
+            }
             GlassIconButton(
                 icon = Icons.Filled.Delete,
-                contentDescription = "Remove ${kind?.label ?: "widget"}",
+                contentDescription = "Remove ${kind?.label ?: hostedLabel}",
                 onClick = { onRemove(configuration.id) },
+            )
+        }
+    }
+}
+
+/** One widget another app publishes: what it is, what Android will ask, and the add button. */
+@Composable
+private fun AddableHostedWidget(offer: AppWidgetOffer, fits: Boolean, onAdd: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(LumaSpacing.md)) {
+            Text(text = offer.label, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = offer.description ?: "No description from ${offer.appLabel}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(LumaSpacing.sm))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlassButton(onClick = onAdd, enabled = fits) { Text(text = "Add to page") }
+            }
+            Text(
+                text = buildString {
+                    append("Takes the whole row, about ${offer.minHeightDp} dp tall.")
+                    if (offer.needsConfiguration) append(" ${offer.appLabel} has its own setup screen first.")
+                    if (!fits) append(" No room on this page — remove a widget first.")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

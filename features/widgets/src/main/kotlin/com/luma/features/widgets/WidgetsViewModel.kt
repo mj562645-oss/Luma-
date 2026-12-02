@@ -159,14 +159,23 @@ class WidgetsViewModel(
 
     fun add(kind: WidgetKind, page: Int) {
         val (width, height) = WidgetGeometry.clamp(kind.defaultWidthCells, kind.defaultHeightCells)
-        val used = _state.value.onPage(page).sumOf { it.widthCells }
-        if (used + width > PAGE_CELLS) {
+        place(WidgetConfiguration(id = newId(), kind = kind.name, page = page, widthCells = width, heightCells = height))
+    }
+
+    /**
+     * Stores any widget instance — Luma's own or one hosted for another app — if the page's
+     * row has room for it. One write; the strip redraws from the repository flow.
+     * Returns false (and says why) when there was no room, so a caller holding an Android
+     * widget id can release it.
+     */
+    fun place(configuration: WidgetConfiguration): Boolean {
+        val used = _state.value.onPage(configuration.page).sumOf { it.widthCells }
+        if (used + configuration.widthCells > PAGE_CELLS) {
             notify("This page's widget row is full — remove one first")
-            return
+            return false
         }
-        viewModelScope.launch {
-            configurations.upsert(WidgetConfiguration(id = newId(), kind = kind.name, page = page, widthCells = width, heightCells = height))
-        }
+        viewModelScope.launch { configurations.upsert(configuration) }
+        return true
     }
 
     fun remove(id: String) {

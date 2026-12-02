@@ -3,6 +3,8 @@ package com.luma.features.widgets
 import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.database.widgets.WidgetConfiguration
 import com.luma.core.database.widgets.WidgetConfigurationRepository
+import com.luma.integrations.appwidget.HostedWidgetOptions
+import com.luma.integrations.appwidget.HostedWidgetSizing
 import com.luma.features.widgets.model.WidgetContent
 import com.luma.features.widgets.model.WidgetGeometry
 import com.luma.features.widgets.model.WidgetKind
@@ -120,6 +122,46 @@ class WidgetsViewModelTest {
         advanceUntilIdle()
         assertEquals(1, repository.saved.size)
         assertTrue(repository.deleted.contains("w1"))
+    }
+
+    @Test
+    fun `a hosted widget takes the whole row, is refused when the row is used, and reports it`() = runTest(dispatcher) {
+        val repository = FakeWidgetRepository()
+        val viewModel = WidgetsViewModel(
+            configurations = repository,
+            readBattery = { null },
+            calendar = FakeCalendar(AtomicInteger()),
+            calendarAccess = { false },
+            media = null,
+            is24Hour = { true },
+            dispatchers = TestDispatchers(dispatcher),
+            newId = { "id" },
+        )
+        advanceUntilIdle()
+
+        viewModel.add(WidgetKind.CLOCK, page = 1)
+        advanceUntilIdle()
+
+        val hosted = WidgetConfiguration(
+            id = "appwidget:7",
+            kind = HostedWidgetOptions.KIND,
+            page = 1,
+            widthCells = HostedWidgetSizing.FULL_WIDTH_CELLS,
+            heightCells = HostedWidgetSizing.HEIGHT_CELLS,
+            options = HostedWidgetOptions.encode(7, "com.weather/.Today", "Today", "Weather"),
+        )
+        assertFalse(viewModel.place(hosted)) // 2 + 4 > 4 cells: the caller must release the Android id
+        assertNotNull(viewModel.state.value.notice)
+        assertEquals(1, repository.saved.size)
+
+        viewModel.remove(repository.saved.first().id)
+        advanceUntilIdle()
+        assertTrue(viewModel.place(hosted))
+        advanceUntilIdle()
+        val stored = repository.saved.single()
+        assertEquals("appwidget:7", stored.id)
+        assertEquals(HostedWidgetOptions.KIND, stored.kind)
+        assertEquals("com.weather/.Today", HostedWidgetOptions.decode(stored.kind, stored.options)!!.provider)
     }
 
     @Test

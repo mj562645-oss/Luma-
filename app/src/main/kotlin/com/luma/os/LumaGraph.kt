@@ -51,6 +51,8 @@ import java.io.File
 import com.luma.integrations.media.AndroidMediaSessionController
 import com.luma.integrations.media.MediaSessionController
 import com.luma.integrations.notifications.LumaNotificationListener
+import com.luma.integrations.appwidget.AndroidAppWidgetHosting
+import com.luma.integrations.appwidget.AppWidgetHosting
 import com.luma.integrations.oem.OemGuidance
 import com.luma.integrations.oem.OemProfile
 import com.luma.os.assistant.AssistantConnection
@@ -123,6 +125,10 @@ object LumaGraph {
 
     /** Phase 7. What this OEM's software gets in the way of, and how to open its screens. */
     lateinit var oemGuidance: OemGuidance
+        private set
+
+    /** Phase 9. Hosting the widgets other apps publish, through Android's AppWidgetHost. */
+    lateinit var appWidgets: AppWidgetHosting
         private set
         private set
 
@@ -234,6 +240,7 @@ object LumaGraph {
             appCompatibility = AndroidAppCompatibilityScanner(appContext)
             oemGuidance = OemGuidance(appContext)
             oem = oemGuidance.profile()
+            appWidgets = AndroidAppWidgetHosting(appContext)
             dispatchers = DefaultDispatcherProvider
             applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             database = LumaDatabaseProvider.get(appContext)

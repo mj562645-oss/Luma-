@@ -59,6 +59,7 @@ include(":integrations:overlay")
 include(":integrations:media")
 include(":integrations:alarms")
 include(":integrations:oem")
+include(":integrations:appwidget")
 include(":integrations:system-ui")
 
 // --- assistant ---

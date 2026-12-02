@@ -32,5 +32,6 @@ object WidgetsModule : LumaModuleDescriptor {
         "Per-page placement, width and height persisted in Room",
         "Reads only while Home is in front; minute tick for the clock, nothing at idle",
         "Permissions stated up front: Calendar widget needs calendar access, Media needs notification access",
+        "Other apps' widgets hosted through Android's AppWidgetHost (integrations:appwidget): picker section, strip slot",
     )
 }

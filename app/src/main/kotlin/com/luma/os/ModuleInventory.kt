@@ -10,6 +10,7 @@ import com.luma.features.keyboard.KeyboardModule
 import com.luma.features.launcher.LauncherModule
 import com.luma.features.notifications.NotificationsModule
 import com.luma.features.widgets.WidgetsModule
+import com.luma.integrations.appwidget.AppWidgetIntegrationModule
 import com.luma.integrations.alarms.AlarmIntegrationModule
 import com.luma.integrations.media.MediaIntegrationModule
 import com.luma.integrations.notifications.NotificationIntegrationModule
@@ -60,6 +61,7 @@ object ModuleInventory {
         implemented(MediaIntegrationModule)
         implemented(AlarmIntegrationModule)
         implemented(OemIntegrationModule)
+        implemented(AppWidgetIntegrationModule)
         isolated(
             "integrations:system-ui",
             7,

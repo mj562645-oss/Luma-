@@ -10,6 +10,7 @@ import com.luma.core.database.widgets.WidgetConfiguration
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassWidgetSize
 import com.luma.features.widgets.model.PAGE_CELLS
+import com.luma.integrations.appwidget.HostedWidgetOptions
 import com.luma.features.widgets.model.WidgetContent
 import com.luma.features.widgets.model.WidgetGeometry
 import com.luma.features.widgets.model.WidgetKind
@@ -18,6 +19,9 @@ import com.luma.features.widgets.model.WidgetKind
  * The widgets on one Home page, laid out as a single row of grid cells. Only as many
  * widgets as fit in [PAGE_CELLS] are drawn — the picker never adds more, so the cut-off
  * is a guard against stale data, not a design.
+ *
+ * A widget another app published (kind [HostedWidgetOptions.KIND]) is drawn by the host
+ * through [hosted], which owns the Android view; this module only knows it takes the row.
  *
  * Sizes follow the strip's one-or-two-row geometry: a 1-cell-high widget is SMALL, a
  * 2-cell-high one MEDIUM, so a row is never taller than the home grid's top row.
@@ -29,6 +33,7 @@ fun WidgetStrip(
     onMediaToggle: () -> Unit,
     onMediaNext: () -> Unit,
     onRequestCalendarAccess: () -> Unit,
+    hosted: (@Composable (WidgetConfiguration) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val visible = fitInRow(onPage)
@@ -39,6 +44,11 @@ fun WidgetStrip(
     ) {
         visible.forEach { configuration ->
             val weight = (configuration.widthCells.toFloat() / PAGE_CELLS).coerceIn(0.25f, 1f)
+            if (configuration.kind == HostedWidgetOptions.KIND) {
+                // Another app's widget: the host draws it; without a host there is nothing to show.
+                hosted?.invoke(configuration)
+                return@forEach
+            }
             WidgetCard(
                 configuration = configuration,
                 content = content[configuration.id] ?: WidgetContent.Loading,
