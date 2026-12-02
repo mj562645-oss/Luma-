@@ -1,8 +1,8 @@
-# Top-level build file for the Luma OS modular monolith.
-#
-# Plugin versions are resolved through gradle/libs.versions.toml so that every
-# module applies exactly the same toolchain. `apply false` keeps the plugins
-# out of the root project's classpath while still making them resolvable.
+// Top-level build file for the Luma OS modular monolith.
+//
+// Plugin versions are resolved through gradle/libs.versions.toml so that every
+// module applies exactly the same toolchain. `apply false` keeps the plugins
+// out of the root project's classpath while still making them resolvable.
 
 plugins {
     alias(libs.plugins.android.application) apply false
