@@ -20,13 +20,24 @@ import com.luma.core.permissions.AndroidPermissionChecker
 import com.luma.core.permissions.PermissionChecker
 import com.luma.core.preferences.DataStoreLumaSettingsRepository
 import com.luma.core.preferences.LumaSettingsRepository
+import com.luma.core.actions.ActionDispatcher
+import com.luma.core.database.controlcenter.ControlTileRepository
+import com.luma.core.database.controlcenter.RoomControlTileRepository
+import com.luma.core.database.gestures.GestureBindingRepository
+import com.luma.core.database.gestures.RoomGestureBindingRepository
+import com.luma.features.controlcenter.ControlCenterViewModel
+import com.luma.features.gestures.GesturesViewModel
 import com.luma.features.launcher.LauncherViewModel
+import com.luma.integrations.android.AndroidActionDispatcher
 import com.luma.integrations.android.AndroidAppCatalog
 import com.luma.integrations.android.AndroidAppCompatibilityScanner
 import com.luma.integrations.android.AndroidAppLauncher
 import com.luma.integrations.android.AndroidForegroundAppTracker
 import com.luma.integrations.android.AndroidHomeRole
+import com.luma.integrations.android.AndroidSystemControls
 import com.luma.integrations.android.AppCompatibilityScanner
+import com.luma.integrations.android.SettingsActionHandler
+import com.luma.integrations.android.SystemControls
 import com.luma.integrations.android.OemProfile
 import com.luma.integrations.overlay.GlassLayerCoordinator
 import com.luma.integrations.overlay.UnsupportedAppDetector
@@ -50,6 +61,9 @@ import kotlinx.coroutines.SupervisorJob
  * Phase 4 adds the Launcher: the Room database (home layout), the app catalog and
  * launcher (`integrations:android`) and the HOME-role reader. The Launcher's own state
  * lives in [LauncherViewModel], built from these through [launcherViewModelFactory].
+ *
+ * Phase 5 adds the Control Center (quick settings over public APIs, tile arrangement in
+ * Room), Gestures (binding table + [ActionDispatcher]) and the settings hub routes.
  */
 object LumaGraph {
 
@@ -105,6 +119,27 @@ object LumaGraph {
     lateinit var dispatchers: DispatcherProvider
         private set
 
+    /** Phase 5. Quick settings as the device allows them; never guesses a toggle. */
+    lateinit var controls: SystemControls
+        private set
+
+    lateinit var controlTiles: ControlTileRepository
+        private set
+
+    lateinit var gestureBindings: GestureBindingRepository
+        private set
+
+    /** Phase 5. Executes allowlisted actions for gestures (and later the assistant). */
+    lateinit var actionDispatcher: ActionDispatcher
+        private set
+
+    /** In-app routes for the action dispatcher; knows which surface is in front. */
+    lateinit var inAppRouter: LumaInAppRouter
+        private set
+
+    lateinit var settingsActions: SettingsActionHandler
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -130,6 +165,18 @@ object LumaGraph {
             appCatalog = AndroidAppCatalog(appContext, dispatchers)
             appLauncher = AndroidAppLauncher(appContext)
             homeRole = AndroidHomeRole(appContext)
+            controls = AndroidSystemControls(appContext, permissions)
+            controlTiles = RoomControlTileRepository(database)
+            gestureBindings = RoomGestureBindingRepository(database)
+            inAppRouter = LumaInAppRouter(appContext)
+            settingsActions = LumaSettingsActionHandler(settings)
+            actionDispatcher = AndroidActionDispatcher(
+                context = appContext,
+                inApp = inAppRouter,
+                settings = settingsActions,
+                controls = controls,
+                media = null,
+            )
             foregroundApps = AndroidForegroundAppTracker(appContext)
             glassLayer = GlassLayerCoordinator(
                 context = appContext,
@@ -159,6 +206,10 @@ object LumaGraph {
         homeRole = homeRole,
         dispatchers = dispatchers,
     )
+
+    fun controlCenterViewModelFactory(): ViewModelProvider.Factory = ControlCenterViewModel.factory(controls, controlTiles, dispatchers)
+
+    fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
 
     private const val TAG = "LumaGraph"
 }

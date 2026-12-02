@@ -90,6 +90,19 @@ enum class PermissionId(
         rationale = "Needed to create exact alarms. Luma falls back to an inexact alarm and says so.",
     ),
 
+    /**
+     * Switch Do Not Disturb from the Control Center. Granted on the "Do Not Disturb
+     * access" screen; Android also blocks changing ringer mode without it.
+     */
+    NOTIFICATION_POLICY_ACCESS(
+        kind = PermissionKind.SPECIAL_SETTINGS,
+        androidPermission = null,
+        settingsAction = android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
+        title = "Do Not Disturb access",
+        rationale = "Lets Luma's Control Center switch Do Not Disturb on and off. Luma only ever sets " +
+            "the total-silence or off filter from your tap; it never edits your DND rules.",
+    ),
+
     /** Use the camera LED as a flashlight in the Control Center. */
     CAMERA(
         kind = PermissionKind.RUNTIME,

@@ -92,6 +92,18 @@ class DataStoreLumaSettingsRepository(
         updateAppearance { it.copy(launcherWallpaper = mode) }
     }
 
+    override suspend fun updateAmbient(transform: (AmbientSettings) -> AmbientSettings) {
+        mutate { it.copy(ambient = transform(it.ambient)) }
+    }
+
+    override suspend fun setAmbientBackground(background: AmbientBackground) {
+        updateAmbient { it.copy(background = background) }
+    }
+
+    override suspend fun setAmbientKeepScreenOn(keepOn: Boolean) {
+        updateAmbient { it.copy(keepScreenOn = keepOn) }
+    }
+
     override suspend fun setDynamicColor(enabled: Boolean) {
         updateAppearance { it.copy(dynamicColor = enabled) }
     }

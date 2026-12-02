@@ -3,6 +3,7 @@ package com.luma.core.permissions
 import android.Manifest
 import android.app.AlarmManager
 import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -97,7 +98,21 @@ class AndroidPermissionChecker(
             },
         )
 
+        PermissionId.NOTIFICATION_POLICY_ACCESS -> PermissionState(
+            id = id,
+            status = if (hasNotificationPolicyAccess()) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            },
+        )
+
         PermissionId.CAMERA -> runtimePermission(Manifest.permission.CAMERA)
+    }
+
+    private fun hasNotificationPolicyAccess(): Boolean {
+        val manager = appContext.getSystemService(NotificationManager::class.java) ?: return false
+        return runCatching { manager.isNotificationPolicyAccessGranted }.getOrDefault(false)
     }
 
     private fun runtimePermission(permission: String): PermissionState {

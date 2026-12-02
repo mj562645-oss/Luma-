@@ -3,21 +3,17 @@ package com.luma.features.controlcenter
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **ControlCenter**.
+ * Luma OS module — **Control Center** (Phase 5).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * Luma's quick settings on Luma's own screens: tiles for Wi-Fi, Bluetooth, airplane mode,
+flashlight, Battery Saver, auto-rotate and Do Not Disturb, a brightness slider and a
+media-volume slider, with the tile arrangement (shown/hidden) persisted in Room. Every
+tile does what Android allows an app to do on that release and no more: where the
+switch is the system's, the tile shows the state and opens the real Settings screen.
+The system quick settings are never claimed to be replaced.
  *
- * Planned responsibilities (Phase 5):
- *
- *  - Quick-action tiles
- *  - Brightness and media controls
- *  - Battery and sound panels
- *  - Expandable quick actions
- *
- * Dependencies flow inward only: this module may depend on `:core:*` but never on
- * another feature module. See docs/ARCHITECTURE.md.
+ * Dependencies flow inward only: this module may depend on `:core:*` and
+ * `:integrations:*` but never on another feature module. See docs/ARCHITECTURE.md.
  */
 object ControlCenterModule : LumaModuleDescriptor {
 
@@ -29,9 +25,9 @@ object ControlCenterModule : LumaModuleDescriptor {
 
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
-        "Quick-action tiles",
-        "Brightness and media controls",
-        "Battery and sound panels",
-        "Expandable quick actions",
+        "Quick-setting tiles that toggle only what Android allows (and otherwise open Settings)",
+        "Brightness and media volume sliders",
+        "Tile arrangement (show/hide, collapsed/expanded) persisted in Room",
+        "Honest per-device capability: permission needed / Settings only / unavailable",
     )
 }

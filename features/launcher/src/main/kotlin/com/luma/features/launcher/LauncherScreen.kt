@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.luma.core.actions.GestureKind
 import com.luma.core.database.homelayout.HomeItem
 import com.luma.core.database.homelayout.HomeLayoutDefaults
 import com.luma.core.database.homelayout.HomeLayoutSnapshot
@@ -79,6 +80,9 @@ fun LauncherScreen(
     onWallpaperChange: (mode: WallpaperMode) -> Unit,
     onRequestHomeRole: () -> Unit,
     onOpenHomeSettings: () -> Unit,
+    onOpenGestures: () -> Unit,
+    /** Free gestures the host binds to actions (Phase 5). Swipe up stays the drawer. */
+    onGesture: (GestureKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -172,12 +176,15 @@ fun LauncherScreen(
                         val threshold = 48.dp.toPx()
                         detectVerticalDragGestures(
                             onDragEnd = {
-                                if (accumulated < -threshold) drawerOpen = true
+                                when {
+                                    accumulated < -threshold -> drawerOpen = true
+                                    accumulated > threshold -> onGesture(GestureKind.SWIPE_DOWN)
+                                }
                                 accumulated = 0f
                             },
                             onDragCancel = { accumulated = 0f },
                         ) { change, dy ->
-                            if (dy < 0) accumulated += dy
+                            accumulated += dy
                             change.consume()
                         }
                     },
@@ -194,6 +201,7 @@ fun LauncherScreen(
                     drag = drag,
                     onTap = ::launch,
                     onLongPressEmpty = { settingsOpen = true },
+                    onDoubleTapEmpty = { onGesture(GestureKind.DOUBLE_TAP) },
                     onOpenDrawer = { drawerOpen = true },
                 )
             }
@@ -274,6 +282,7 @@ fun LauncherScreen(
             onRequestHomeRole = onRequestHomeRole,
             onOpenHomeSettings = onOpenHomeSettings,
             onResetRequest = { resetConfirm = true },
+            onOpenGestures = onOpenGestures,
         )
 
         ResetDialog(

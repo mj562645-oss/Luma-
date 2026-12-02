@@ -36,6 +36,7 @@ internal fun HomeSettingsSheet(
     onRequestHomeRole: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onResetRequest: () -> Unit,
+    onOpenGestures: () -> Unit,
 ) {
     GlassBottomSheet(visible = visible, onDismissRequest = onDismiss) {
         GlassSectionHeader(title = "Wallpaper", modifier = Modifier.padding(horizontal = LumaSpacing.lg))
@@ -79,6 +80,21 @@ internal fun HomeSettingsSheet(
                 text = if (isDefaultHome) "Home settings" else if (canRequestHomeRole) "Set Luma as default Home" else "Open Home settings",
                 style = MaterialTheme.typography.labelLarge,
             )
+        }
+        Spacer(Modifier.height(LumaSpacing.lg))
+        GlassSectionHeader(title = "Gestures", modifier = Modifier.padding(horizontal = LumaSpacing.lg))
+        Text(
+            text = "Swipe up opens the app drawer; swipe down and double-tap do what you bind them to.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = LumaSpacing.lg),
+        )
+        Spacer(Modifier.height(LumaSpacing.sm))
+        GlassButton(
+            onClick = onOpenGestures,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = LumaSpacing.lg),
+        ) {
+            Text(text = "Gesture settings", style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.height(LumaSpacing.lg))
         GlassSectionHeader(title = "Layout", modifier = Modifier.padding(horizontal = LumaSpacing.lg))

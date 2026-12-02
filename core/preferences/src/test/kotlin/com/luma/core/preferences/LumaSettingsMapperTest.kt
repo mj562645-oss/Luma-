@@ -282,4 +282,26 @@ class LumaSettingsMapperTest {
     fun `regular preset leaves the dials untouched`() {
         assertEquals(GlassTuning.DEFAULT, AppGlassSettings().effectiveTuning())
     }
+
+    @Test
+    fun `a v4 document reads ambient defaults and v5 round trips`() {
+        val v4 = LumaSettingsMapper.toPreferences(LumaSettings(schemaVersion = 4)).toMutablePreferences().apply {
+            remove(LumaSettingsKeys.AMBIENT_BACKGROUND)
+            remove(LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON)
+        }
+        val read = LumaSettingsMapper.fromPreferences(v4)
+        assertEquals(AmbientBackground.PLAIN, read.ambient.background)
+        assertFalse(read.ambient.keepScreenOn)
+
+        val unknown = v4.toMutablePreferences().apply { this[LumaSettingsKeys.AMBIENT_BACKGROUND] = "AURORA_ANIMATED" }
+        assertEquals(AmbientBackground.PLAIN, LumaSettingsMapper.fromPreferences(unknown).ambient.background)
+
+        val stored = LumaSettingsMapper.toPreferences(
+            LumaSettings(ambient = AmbientSettings(background = AmbientBackground.DIM_GRADIENT, keepScreenOn = true)),
+        )
+        val restored = LumaSettingsMapper.fromPreferences(stored)
+        assertEquals(AmbientBackground.DIM_GRADIENT, restored.ambient.background)
+        assertTrue(restored.ambient.keepScreenOn)
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
+    }
 }

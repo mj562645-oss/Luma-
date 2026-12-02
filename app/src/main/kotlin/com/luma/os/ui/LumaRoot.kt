@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luma.core.actions.SettingsDestination
 import com.luma.core.design.AuroraBackdrop
 import com.luma.core.design.LumaSpacing
@@ -53,7 +54,44 @@ import com.luma.os.assistant.AssistantConnectionStatus
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Destination { HOME, APP_GLASS, ABOUT }
+private enum class Destination {
+    HOME, APP_GLASS, ABOUT, SETTINGS, GESTURES;
+
+    companion object {
+        /** The tab an in-app settings destination opens; `null` for activities and sheets. */
+        fun forSettings(destination: SettingsDestination): Destination? = when (destination) {
+            SettingsDestination.APP_GLASS -> APP_GLASS
+            SettingsDestination.ABOUT -> ABOUT
+            SettingsDestination.GESTURES -> GESTURES
+            SettingsDestination.LUMA_SETTINGS -> SETTINGS
+            else -> null
+        }
+    }
+}
+
+/** The hub's rows: every Phase 5 surface, with the truth about each one. */
+private fun settingsEntries(): List<SettingsEntry> = listOf(
+    SettingsEntry(SettingsDestination.LUMA_HOME, "Luma Home", "Luma's launcher: app grid, dock, drawer, wallpaper and default-Home settings"),
+    SettingsEntry(
+        SettingsDestination.CONTROL_CENTER,
+        "Control Center",
+        "Tiles, brightness and media volume on Luma's own screens",
+        caveat = "Android keeps the system quick settings; Luma toggles only what an app may toggle.",
+    ),
+    SettingsEntry(
+        SettingsDestination.NOTIFICATIONS,
+        "Notifications",
+        "Glass notification cards, grouped by app, with per-app preferences",
+        caveat = "Needs notification access; Luma reads only what the system shows in the shade.",
+    ),
+    SettingsEntry(
+        SettingsDestination.AMBIENT,
+        "Ambient clock",
+        "A low-power clock screen for a device on a desk or charging",
+        caveat = "Android does not let an app draw with the screen off; this is not an always-on display.",
+    ),
+    SettingsEntry(SettingsDestination.GESTURES, "Gestures", "What a swipe down or double-tap on Luma's Home does"),
+)
 
 /**
  * Root of the Luma OS UI.
@@ -68,7 +106,7 @@ private enum class Destination { HOME, APP_GLASS, ABOUT }
  *  4. route between onboarding and the main shell.
  */
 @Composable
-fun LumaRoot() {
+fun LumaRoot(initialDestination: SettingsDestination? = null) {
     val capabilities = LumaGraph.glassCapabilities
     val device = LumaGraph.device
     val repository = LumaGraph.settings
@@ -128,6 +166,7 @@ fun LumaRoot() {
                         capabilities = capabilities,
                         recommendedProfile = recommendedProfile,
                         assistantStatus = assistantStatus,
+                        initialDestination = initialDestination,
                     )
                 }
             }
@@ -159,9 +198,13 @@ private fun MainShell(
     capabilities: GlassCapabilities,
     recommendedProfile: RenderingProfile,
     assistantStatus: AssistantConnectionStatus,
+    initialDestination: SettingsDestination?,
 ) {
     val destination = rememberSaveable { mutableStateOf(Destination.HOME) }
     var selected by destination
+    LaunchedEffect(initialDestination) {
+        initialDestination?.let(Destination::forSettings)?.let { selected = it }
+    }
     val scope = rememberCoroutineScope()
     val repository = LumaGraph.settings
 
@@ -226,6 +269,28 @@ private fun MainShell(
                     },
                 )
 
+                Destination.SETTINGS -> LumaSettingsScreen(
+                    entries = settingsEntries(),
+                    onOpen = { destination ->
+                        val tab = Destination.forSettings(destination)
+                        if (tab != null) selected = tab else LumaGraph.inAppRouter.open(destination)
+                    },
+                    onBack = { selected = Destination.HOME },
+                )
+
+                Destination.GESTURES -> {
+                    val gestures: com.luma.features.gestures.GesturesViewModel = viewModel(
+                        factory = LumaGraph.gesturesViewModelFactory(),
+                    )
+                    val gestureState by gestures.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { gestures.refreshPermissions() }
+                    com.luma.features.gestures.GesturesScreen(
+                        state = gestureState,
+                        onBind = gestures::bind,
+                        onBack = { selected = Destination.SETTINGS },
+                    )
+                }
+
                 Destination.ABOUT -> AboutScreen(
                     appVersion = BuildConfig.VERSION_NAME,
                     contractVersion = com.luma.assistant.contract.AssistantContract.VERSION,
@@ -251,6 +316,12 @@ private fun MainShell(
                     label = "App Glass",
                     icon = Icons.Filled.Build,
                     selected = selected == Destination.APP_GLASS,
+                ),
+                GlassNavigationItem(
+                    id = Destination.SETTINGS.name,
+                    label = "Settings",
+                    icon = Icons.Filled.Settings,
+                    selected = selected == Destination.SETTINGS,
                 ),
                 GlassNavigationItem(
                     id = Destination.ABOUT.name,

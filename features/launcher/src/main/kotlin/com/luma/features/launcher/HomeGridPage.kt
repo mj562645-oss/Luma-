@@ -53,12 +53,17 @@ internal fun HomeGridPage(
     drag: DragController,
     onTap: (String) -> Unit,
     onLongPressEmpty: () -> Unit,
+    onDoubleTapEmpty: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPressEmpty() }) }
+            .pointerInput(Unit) {
+                // Empty cells only: a shortcut's own click consumes the down, so these
+                // never fire on top of a tap or a long-press drag on an app.
+                detectTapGestures(onLongPress = { onLongPressEmpty() }, onDoubleTap = { onDoubleTapEmpty() })
+            }
             .padding(horizontal = GRID_HORIZONTAL_PADDING, vertical = LumaSpacing.lg),
     ) {
         val bySlot = remember(items) { items.associateBy { it.slot } }

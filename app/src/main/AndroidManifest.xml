@@ -105,5 +105,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+          Luma's ambient clock (Phase 5). Not exported: only Luma's own surfaces start it.
+          It holds no wake lock; "keep screen on" is a window flag set only while it is
+          showing, and Android gives an app nothing once the screen is off — this is not
+          an always-on display and does not claim to be one.
+        -->
+        <activity
+            android:name=".ambient.AmbientActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Luma" />
     </application>
 </manifest>

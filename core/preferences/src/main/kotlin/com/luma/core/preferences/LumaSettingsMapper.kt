@@ -54,6 +54,12 @@ object LumaSettingsMapper {
             .firstOrNull { it.name == preferences[LumaSettingsKeys.LAUNCHER_WALLPAPER] }
             ?: WallpaperMode.LUMA
 
+        // A v1–v4 document predates both keys; `null` and unknown names read as PLAIN / off.
+        val ambientBackground = AmbientBackground.entries
+            .firstOrNull { it.name == preferences[LumaSettingsKeys.AMBIENT_BACKGROUND] }
+            ?: AmbientBackground.PLAIN
+        val keepScreenOn = preferences[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] ?: false
+
         val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION]
             ?: LumaSettings.CURRENT_SCHEMA_VERSION
         val schemaVersion = storedVersion.coerceAtMost(LumaSettings.CURRENT_SCHEMA_VERSION)
@@ -77,6 +83,7 @@ object LumaSettingsMapper {
                 dynamicColor = preferences[LumaSettingsKeys.DYNAMIC_COLOR] ?: true,
                 launcherWallpaper = launcherWallpaper,
             ),
+            ambient = AmbientSettings(background = ambientBackground, keepScreenOn = keepScreenOn),
             onboarding = OnboardingState(
                 completed = preferences[LumaSettingsKeys.ONBOARDING_COMPLETED] ?: false,
                 completedVersion = preferences[LumaSettingsKeys.ONBOARDING_VERSION] ?: 0,
@@ -124,6 +131,9 @@ object LumaSettingsMapper {
         this[LumaSettingsKeys.THEME_MODE] = settings.appearance.themeMode.name
         this[LumaSettingsKeys.DYNAMIC_COLOR] = settings.appearance.dynamicColor
         this[LumaSettingsKeys.LAUNCHER_WALLPAPER] = settings.appearance.launcherWallpaper.name
+
+        this[LumaSettingsKeys.AMBIENT_BACKGROUND] = settings.ambient.background.name
+        this[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] = settings.ambient.keepScreenOn
 
         this[LumaSettingsKeys.ONBOARDING_COMPLETED] = settings.onboarding.completed
         this[LumaSettingsKeys.ONBOARDING_VERSION] = settings.onboarding.completedVersion

@@ -50,9 +50,36 @@ enum class SettingsDestination {
     SYSTEM_SETTINGS,
     /** The system screen for choosing the default Home app. */
     SYSTEM_HOME,
+    /** Luma's Control Center sheet (Phase 5). */
+    CONTROL_CENTER,
+    /** Luma's notification list (Phase 5); needs notification access to show anything. */
+    NOTIFICATIONS,
+    /** Luma's ambient clock screen (Phase 5). */
+    AMBIENT,
+    /** Luma's keyboard settings (Phase 5); the keyboard itself is enabled in system Settings. */
+    KEYBOARD,
+    /** Luma's gesture settings (Phase 5). */
+    GESTURES,
+    /** Luma's own settings hub — the Phase 5 surfaces and their entry points. */
+    LUMA_SETTINGS,
     SYSTEM_DISPLAY,
     SYSTEM_SOUND,
     SYSTEM_BATTERY,
+}
+
+/**
+ * Gestures Luma's Home can recognise. Only the ones the launcher can see without
+ * ambiguity: vertical swipes and double taps (horizontal swipes change pages, and
+ * Android keeps the system gestures at the screen edges).
+ */
+enum class GestureKind(val id: String) {
+    SWIPE_UP("swipe_up"),
+    SWIPE_DOWN("swipe_down"),
+    DOUBLE_TAP("double_tap");
+
+    companion object {
+        fun fromId(id: String): GestureKind? = entries.firstOrNull { it.id == id }
+    }
 }
 
 /** One dial of a [LumaAction.UpdateAppGlass] change. */

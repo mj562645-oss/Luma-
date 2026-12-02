@@ -49,5 +49,12 @@ interface LumaSettingsRepository {
     /** Phase 4. What sits behind the launcher's home screens; see [WallpaperMode]. */
     suspend fun setLauncherWallpaper(mode: WallpaperMode)
 
+    /** Phase 5. */
+    suspend fun updateAmbient(transform: (AmbientSettings) -> AmbientSettings)
+
+    suspend fun setAmbientBackground(background: AmbientBackground)
+
+    suspend fun setAmbientKeepScreenOn(keepOn: Boolean)
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 }

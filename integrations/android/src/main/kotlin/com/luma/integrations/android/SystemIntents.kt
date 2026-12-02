@@ -35,6 +35,12 @@ object SystemIntents {
             SettingsDestination.APPEARANCE,
             SettingsDestination.PERMISSIONS,
             SettingsDestination.DEVICE,
+            SettingsDestination.CONTROL_CENTER,
+            SettingsDestination.NOTIFICATIONS,
+            SettingsDestination.AMBIENT,
+            SettingsDestination.KEYBOARD,
+            SettingsDestination.GESTURES,
+            SettingsDestination.LUMA_SETTINGS,
             -> return AppResult.failure(
                 AppError.UnsupportedCapability("No system screen for $destination"),
             )

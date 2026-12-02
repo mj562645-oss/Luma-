@@ -6,12 +6,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.luma.core.actions.ActionResult
+import com.luma.core.actions.GestureKind
 import com.luma.core.actions.SettingsDestination
 import com.luma.core.common.log.LumaLog
+import com.luma.core.database.gestures.GestureBindingRecord
 import com.luma.core.design.AuroraBackdrop
 import com.luma.core.glass.GlassRenderer
 import com.luma.core.glass.GlassScene
@@ -22,10 +33,19 @@ import com.luma.core.glass.renderer.rememberLumaGlassRenderer
 import com.luma.core.preferences.ThemeMode
 import com.luma.core.preferences.WallpaperMode
 import com.luma.core.theme.LumaTheme
+import com.luma.features.controlcenter.ControlCenterViewModel
+import com.luma.features.gestures.model.GestureResolution
+import com.luma.features.gestures.model.GestureRouter
 import com.luma.features.launcher.LauncherScreen
 import com.luma.features.launcher.LauncherViewModel
 import com.luma.integrations.android.SystemIntents
+import com.luma.os.InAppSurface
 import com.luma.os.LumaGraph
+import com.luma.os.ui.ControlCenterHost
+import com.luma.os.ui.NoticeHost
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * Luma's Home activity: the exported MAIN/HOME entry point the system launches for the
@@ -43,10 +63,22 @@ import com.luma.os.LumaGraph
  * show through the window; an app cannot sample those pixels, so the backdrop painter
  * draws nothing and the material is flattened (no blur, capped transparency) so labels
  * stay readable over any wallpaper.
+ *
+ * Phase 5: the Control Center opens over Home (swipe down, or whatever the user bound),
+ * and the launcher's free gestures are resolved by [GestureRouter] and dispatched
+ * through the allowlisted action dispatcher.
  */
 class LauncherActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels { LumaGraph.launcherViewModelFactory() }
+
+    private val controlCenter: ControlCenterViewModel by viewModels { LumaGraph.controlCenterViewModelFactory() }
+
+    /** Gesture bindings, kept warm for the life of the activity so a gesture resolves at once. */
+    private val bindings = LumaGraph.gestureBindings.bindings
+        .stateIn(lifecycleScope, SharingStarted.WhileSubscribed(5_000), emptyList<GestureBindingRecord>())
+
+    private var notice by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -56,6 +88,17 @@ class LauncherActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            var controlCenterVisible by remember { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            // Only the surface actually in front answers a sheet request.
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    graph.inAppRouter.sheetRequests.collect { destination ->
+                        if (destination == SettingsDestination.CONTROL_CENTER) controlCenterVisible = true
+                    }
+                }
+            }
+            Box {
             val darkTheme = when (state.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -89,19 +132,50 @@ class LauncherActivity : ComponentActivity() {
                                 onWallpaperChange = viewModel::setWallpaper,
                                 onRequestHomeRole = ::requestHomeRole,
                                 onOpenHomeSettings = ::openSystemHomeSettings,
+                                onOpenGestures = { graph.inAppRouter.open(SettingsDestination.GESTURES) },
+                                onGesture = ::onGesture,
                             )
                         }
                     }
                 }
+            }
+            ControlCenterHost(visible = controlCenterVisible, onDismiss = { controlCenterVisible = false })
+            NoticeHost(text = notice, onConsume = { notice = null })
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        LumaGraph.inAppRouter.surface.value = InAppSurface.LAUNCHER
         // Coming home is when installs, uninstalls and a freshly granted HOME role show up.
         viewModel.refreshApps()
         viewModel.refreshHomeRole()
+        controlCenter.refresh()
+    }
+
+    override fun onPause() {
+        if (LumaGraph.inAppRouter.surface.value == InAppSurface.LAUNCHER) {
+            LumaGraph.inAppRouter.surface.value = InAppSurface.NONE
+        }
+        super.onPause()
+    }
+
+    /** Phase 5. Gesture → binding → allowlisted action, with the permission gate. */
+    private fun onGesture(kind: GestureKind) {
+        val resolution = GestureRouter.resolve(kind, bindings.value) { permission ->
+            LumaGraph.permissions.check(permission).isGranted
+        }
+        when (resolution) {
+            is GestureResolution.Dispatch -> lifecycleScope.launch {
+                val result = LumaGraph.actionDispatcher.dispatch(resolution.action)
+                if (result is ActionResult.Failed) notice = result.reason
+                if (result is ActionResult.Rejected) notice = result.reason
+            }
+            is GestureResolution.NeedsPermission ->
+                notice = "${resolution.target.title} needs ${resolution.permission.title}. Grant it in Luma settings → Gestures."
+            GestureResolution.Unbound -> Unit
+        }
     }
 
     /** Android 10+: the system's own confirmation dialog. Older releases: Home settings. */

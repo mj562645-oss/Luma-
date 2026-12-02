@@ -9,6 +9,15 @@
       be able to show every installed app, including ones a user hides from launcher
       intents' resolution.
     -->
+    <!-- Control Center (Phase 5): read Wi-Fi state (normal). Older releases also allow the
+         legacy Wi-Fi toggle; Android 10+ sends the user to the Wi-Fi panel instead. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Read Bluetooth on/off on Android 11 and older; newer releases hide it behind a
+         runtime permission Luma does not ask for, so the tile opens the Bluetooth panel. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Switch Do Not Disturb (total silence / off) once the user grants DND access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

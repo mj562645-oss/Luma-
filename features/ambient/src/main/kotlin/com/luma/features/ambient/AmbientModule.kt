@@ -3,21 +3,16 @@ package com.luma.features.ambient
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Ambient**.
+ * Luma OS module — **Ambient** (Phase 5).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * A low-power clock screen: black (or a static dim gradient), a large dim time, the date,
+battery state and whether the screen is being kept on. One update per minute, no glass,
+no blur, no animation. Opened from the settings hub or a Home gesture. This is not an
+always-on display — Android gives an app nothing once the screen is off — and it holds no
+wake lock: "keep screen on" is a window flag set only while the screen is showing.
  *
- * Planned responsibilities (Phase 5):
- *
- *  - Ambient clock surface
- *  - Battery and media summary
- *  - Low-power rendering budget
- *  - Configurable backgrounds
- *
- * Dependencies flow inward only: this module may depend on `:core:*` but never on
- * another feature module. See docs/ARCHITECTURE.md.
+ * Dependencies flow inward only: this module may depend on `:core:*` and
+ * `:integrations:*` but never on another feature module. See docs/ARCHITECTURE.md.
  */
 object AmbientModule : LumaModuleDescriptor {
 
@@ -29,9 +24,9 @@ object AmbientModule : LumaModuleDescriptor {
 
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
-        "Ambient clock surface",
-        "Battery and media summary",
-        "Low-power rendering budget",
-        "Configurable backgrounds",
+        "Ambient clock surface, updated once a minute at the minute boundary",
+        "Battery summary and keep-screen-on state",
+        "Low-power rendering budget: no glass scene, no blur, no animation",
+        "Two backgrounds (plain black, static dim gradient), persisted (settings v5)",
     )
 }

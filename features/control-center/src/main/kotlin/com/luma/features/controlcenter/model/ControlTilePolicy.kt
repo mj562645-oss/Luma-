@@ -1,0 +1,80 @@
+package com.luma.features.controlcenter.model
+
+import com.luma.core.database.controlcenter.ControlTileConfig
+import com.luma.integrations.android.ControlCapability
+import com.luma.integrations.android.ControlKind
+import com.luma.integrations.android.ControlState
+import com.luma.core.permissions.PermissionId
+
+/** What tapping a tile should do, decided from the device's honest answer alone. */
+sealed interface TileDecision {
+    data class Toggle(val to: Boolean) : TileDecision
+    data class RequestPermission(val permission: PermissionId) : TileDecision
+    data class OpenSettings(val action: String) : TileDecision
+    data object Nothing : TileDecision
+}
+
+/**
+ * Pure decisions for the Control Center's tiles, so the UI never has to reason about
+ * Android: it asks the device for a [ControlState], and this policy says what to show
+ * and what a tap means.
+ */
+object ControlTilePolicy {
+
+    /** The tiles, in the user's order; tiles never stored (fresh install) count as shown. */
+    fun arrange(
+        kinds: List<ControlKind>,
+        configured: List<ControlTileConfig>,
+    ): List<ControlTileConfig> {
+        val stored = configured.associateBy { it.id }
+        val known = kinds.map { kind ->
+            val row = stored[kind.name]
+            ControlTileConfig(id = kind.name, enabled = row?.enabled ?: true, sortOrder = row?.sortOrder ?: DEFAULT_ORDER.indexOf(kind.name))
+        }
+        return known.sortedBy { it.sortOrder }.mapIndexed { index, tile -> tile.copy(sortOrder = index) }
+    }
+
+    fun decide(state: ControlState): TileDecision = when {
+        state.capability == ControlCapability.UNAVAILABLE -> TileDecision.Nothing
+        state.needsPermission != null -> TileDecision.RequestPermission(state.needsPermission)
+        state.capability == ControlCapability.SETTINGS_ONLY ->
+            state.settingsAction?.let { TileDecision.OpenSettings(it) } ?: TileDecision.Nothing
+        state.isOn == null -> state.settingsAction?.let { TileDecision.OpenSettings(it) } ?: TileDecision.Nothing
+        else -> TileDecision.Toggle(!state.isOn)
+    }
+
+    /** The one-line state under the label. Never claims a change Android did not make. */
+    fun describe(state: ControlState): String = when {
+        state.capability == ControlCapability.UNAVAILABLE -> state.unavailableReason ?: "Unavailable"
+        state.needsPermission != null -> "Needs ${state.needsPermission.title}"
+        state.isOn == null && state.capability == ControlCapability.SETTINGS_ONLY -> "Opens Settings"
+        state.isOn == null -> "State hidden by Android"
+        state.capability == ControlCapability.SETTINGS_ONLY -> if (state.isOn) "On · opens Settings" else "Off · opens Settings"
+        state.isOn -> "On"
+        else -> "Off"
+    }
+
+    /** Short label; the tile has no room for sentences. */
+    fun label(kind: ControlKind): String = when (kind) {
+        ControlKind.WIFI -> "Wi-Fi"
+        ControlKind.BLUETOOTH -> "Bluetooth"
+        ControlKind.AIRPLANE_MODE -> "Airplane"
+        ControlKind.FLASHLIGHT -> "Flashlight"
+        ControlKind.BATTERY_SAVER -> "Battery Saver"
+        ControlKind.AUTO_ROTATE -> "Auto-rotate"
+        ControlKind.DO_NOT_DISTURB -> "Do Not Disturb"
+    }
+
+    /** How many tiles the collapsed Control Center shows; the rest sit behind "More". */
+    const val COLLAPSED_COUNT: Int = 4
+
+    private val DEFAULT_ORDER = listOf(
+        ControlKind.WIFI.name,
+        ControlKind.BLUETOOTH.name,
+        ControlKind.FLASHLIGHT.name,
+        ControlKind.DO_NOT_DISTURB.name,
+        ControlKind.AIRPLANE_MODE.name,
+        ControlKind.BATTERY_SAVER.name,
+        ControlKind.AUTO_ROTATE.name,
+    )
+}

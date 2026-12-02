@@ -78,6 +78,20 @@ data class AppearanceSettings(
     val launcherWallpaper: WallpaperMode = WallpaperMode.LUMA,
 )
 
+/** What sits behind Luma's ambient clock. Plain black is the cheapest thing a screen can draw. */
+enum class AmbientBackground { PLAIN, DIM_GRADIENT }
+
+/** Phase 5. Ambient clock preferences. */
+data class AmbientSettings(
+    val background: AmbientBackground = AmbientBackground.PLAIN,
+    /**
+     * Keep the screen on while the ambient screen is showing (a window flag, not a
+     * wake lock, and only while the user has this screen open — Android gives an app
+     * nothing once the screen is off).
+     */
+    val keepScreenOn: Boolean = false,
+)
+
 /** First-run state. */
 data class OnboardingState(
     val completed: Boolean = false,
@@ -90,6 +104,7 @@ data class LumaSettings(
     val schemaVersion: Int = LumaSettings.CURRENT_SCHEMA_VERSION,
     val appGlass: AppGlassSettings = AppGlassSettings(),
     val appearance: AppearanceSettings = AppearanceSettings(),
+    val ambient: AmbientSettings = AmbientSettings(),
     val onboarding: OnboardingState = OnboardingState(),
 ) {
     companion object {
@@ -100,8 +115,10 @@ data class LumaSettings(
          *  - 3: adds `appGlass.floatingControlsEnabled` and `appGlass.perAppPresets`
          *    (additive; a v2 document reads as off / empty).
          *  - 4: adds `appearance.launcherWallpaper` (additive; a v3 document reads as LUMA).
+         *  - 5: adds `ambient.background` and `ambient.keepScreenOn` (additive; a v4
+         *    document reads as PLAIN / off).
          */
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 5
         /** Bumped when the onboarding copy changes enough to re-show it. */
         const val ONBOARDING_VERSION = 1
     }

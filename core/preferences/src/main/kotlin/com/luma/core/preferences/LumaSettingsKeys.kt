@@ -43,6 +43,10 @@ internal object LumaSettingsKeys {
     val LAUNCHER_WALLPAPER: Preferences.Key<String> = stringPreferencesKey("launcher_wallpaper")
 
     // Onboarding
+    /** Phase 5. `AmbientBackground` name; missing/unknown reads as PLAIN. */
+    val AMBIENT_BACKGROUND: Preferences.Key<String> = stringPreferencesKey("ambient_background")
+    val AMBIENT_KEEP_SCREEN_ON: Preferences.Key<Boolean> = booleanPreferencesKey("ambient_keep_screen_on")
+
     val ONBOARDING_COMPLETED: Preferences.Key<Boolean> = booleanPreferencesKey("onboarding_completed")
     val ONBOARDING_VERSION: Preferences.Key<Int> = intPreferencesKey("onboarding_version")
 

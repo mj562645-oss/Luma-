@@ -1,13 +1,24 @@
 package com.luma.os
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.repeatOnLifecycle
+import com.luma.core.actions.SettingsDestination
+import com.luma.os.ui.ControlCenterHost
 import com.luma.os.ui.LumaRoot
 
 /**
- * Luma OS's single activity.
+ * Luma OS's settings/customisation activity (the Glass Playground, App Glass, the
+ * Phase 5 settings hub, Gestures, About).
  *
  * The window goes edge-to-edge so the glass backdrop extends behind the status and
  * navigation bars — the material is supposed to feel like it floats over the whole
@@ -15,15 +26,62 @@ import com.luma.os.ui.LumaRoot
  *
  * Luma's Home is a second activity ([com.luma.os.launcher.LauncherActivity], Phase 4):
  * the system starts it with no back stack when the user presses Home, which this
- * activity's onboarding-and-settings shell must never be part of.
+ * activity's onboarding-and-settings shell must never be part of. Other Luma surfaces
+ * reach this one with [EXTRA_DESTINATION] (see [LumaInAppRouter]).
  */
 class MainActivity : ComponentActivity() {
+
+    /** A route another Luma surface asked for; `LumaRoot` opens it once it is set. */
+    private val requestedRoute = mutableStateOf<SettingsDestination?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        requestedRoute.value = destinationFrom(intent)
         setContent {
-            LumaRoot()
+            var controlCenterVisible by androidx.compose.runtime.remember { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            // Only the surface actually in front answers a sheet request.
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    LumaGraph.inAppRouter.sheetRequests.collect { destination ->
+                        if (destination == SettingsDestination.CONTROL_CENTER) controlCenterVisible = true
+                    }
+                }
+            }
+            Box {
+                LumaRoot(initialDestination = requestedRoute.value)
+                ControlCenterHost(visible = controlCenterVisible, onDismiss = { controlCenterVisible = false })
+            }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        destinationFrom(intent)?.let { requestedRoute.value = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LumaGraph.inAppRouter.surface.value = InAppSurface.MAIN
+    }
+
+    override fun onPause() {
+        if (LumaGraph.inAppRouter.surface.value == InAppSurface.MAIN) {
+            LumaGraph.inAppRouter.surface.value = InAppSurface.NONE
+        }
+        super.onPause()
+    }
+
+    private companion object {
+        fun destinationFrom(intent: Intent?): SettingsDestination? {
+            val name = intent?.getStringExtra(EXTRA_DESTINATION) ?: return null
+            return SettingsDestination.entries.firstOrNull { it.name == name }
+        }
+    }
+
+    companion object {
+        const val EXTRA_DESTINATION = "com.luma.os.extra.DESTINATION"
     }
 }
