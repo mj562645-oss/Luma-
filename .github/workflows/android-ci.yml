@@ -49,14 +49,16 @@ jobs:
           java -version
           ./gradlew --version
 
+      # Each Gradle step keeps its full log in the workspace so the summariser can quote
+      # the error lines (the raw job log needs a GitHub login to read).
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee unit-tests.log
 
       - name: Assemble debug APKs
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace 2>&1 | tee assemble.log
 
       - name: Lint
-        run: ./gradlew lintDebug --stacktrace
+        run: ./gradlew lintDebug --stacktrace 2>&1 | tee lint.log
 
       - name: Summarise results
         if: always()
@@ -72,3 +74,10 @@ jobs:
           ' >> "$GITHUB_STEP_SUMMARY"
           { echo "## APKs"; find app/build/outputs LumaAssistant/build/outputs -name '*.apk' 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
           { echo "## Lint reports"; find . -path '*/build/reports/lint-results-debug.*' 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          # Quote what went wrong, from the saved logs, so the failure is readable on the PR.
+          { echo "## Failures"; for f in unit-tests.log assemble.log lint.log; do
+              [ -f "$f" ] || continue
+              if grep -qE "FAILED|What went wrong|^e: |BUILD FAILED" "$f"; then
+                echo "### $f"; echo '```'; grep -E "^e: |FAILED|What went wrong|^> |Execution failed|Error:|error:|Caused by|\* Try:|BUILD (FAILED|SUCCESSFUL)" "$f" | head -80; echo '```'
+              fi
+            done; } >> "$GITHUB_STEP_SUMMARY"
