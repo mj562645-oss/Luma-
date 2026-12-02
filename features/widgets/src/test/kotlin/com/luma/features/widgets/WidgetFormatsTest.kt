@@ -5,6 +5,7 @@ import com.luma.integrations.android.BatterySummary
 import com.luma.integrations.android.CalendarEvent
 import com.luma.integrations.media.NowPlaying
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.util.Locale
@@ -22,7 +23,12 @@ class WidgetFormatsTest {
     fun `clock follows the 12 and 24 hour setting and the zone`() {
         val clock24 = WidgetFormats.clock(now, zone, locale, is24Hour = true)
         assertEquals("00:13", clock24.time)
-        assertEquals("Wednesday, 15 November 2023", clock24.date)
+        // The date is the locale's FULL style (its own word order), for the right day and year.
+        val expectedDate = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)
+            .withLocale(locale).format(java.time.Instant.ofEpochMilli(now).atZone(zone))
+        assertEquals(expectedDate, clock24.date)
+        assertTrue(clock24.date.contains("2023"))
+        assertTrue(clock24.date.contains("Wednesday"))
 
         val clock12 = WidgetFormats.clock(now, zone, locale, is24Hour = false)
         assertEquals("12:13", clock12.time)

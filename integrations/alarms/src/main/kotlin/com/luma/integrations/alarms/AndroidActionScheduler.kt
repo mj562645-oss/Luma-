@@ -61,11 +61,13 @@ class AndroidActionScheduler(
         pending.cancel()
     }
 
-    private fun pendingIntent(id: String, action: ScheduledAction?): PendingIntent? {
+    private fun pendingIntent(id: String, scheduled: ScheduledAction?): PendingIntent? {
+        // Inside `apply { … }` the receiver's `Intent.action` shadows any parameter of the
+        // same name, so the payload parameter is deliberately called something else.
         val intent = Intent(context, ScheduledActionReceiver::class.java).apply {
             action = ScheduledActionReceiver.ACTION_FIRE
             putExtra(ScheduledActionReceiver.EXTRA_ID, id)
-            action?.let { ScheduledActionCodec.encode(it).forEach { (key, value) -> putExtra(key, value) } }
+            scheduled?.let { payload -> ScheduledActionCodec.encode(payload).forEach { (key, value) -> putExtra(key, value) } }
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         return runCatching {

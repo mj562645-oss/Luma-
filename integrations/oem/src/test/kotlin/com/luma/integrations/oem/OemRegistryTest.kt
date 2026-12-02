@@ -1,6 +1,7 @@
 package com.luma.integrations.oem
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,12 +32,19 @@ class OemRegistryTest {
             assertTrue("${profile.name} must list at least the battery entry", limitations.isNotEmpty())
             assertEquals(batteryId, limitations.last().id)
             limitations.forEach { limitation ->
-                val fallback = limitation.fix.targets.lastOrNull()
-                assertTrue(
-                    "${profile.name}/${limitation.id} must end in a standard Android screen",
-                    fallback is OemFixTarget.Standard && fallback.action == OemRegistry.APP_DETAILS,
-                )
-                assertTrue("${limitation.id} needs a hand-written path", limitation.fix.instruction.contains("→"))
+                val fix = limitation.fix
+                if (fix.isActionable) {
+                    val fallback = fix.targets.lastOrNull()
+                    assertTrue(
+                        "${profile.name}/${limitation.id} must end in a standard Android screen",
+                        fallback is OemFixTarget.Standard && fallback.action == OemRegistry.APP_DETAILS,
+                    )
+                    assertTrue("${limitation.id} needs a hand-written path", fix.instruction.contains("→"))
+                } else {
+                    // A note must not pretend to offer a button that cannot do anything.
+                    assertNull("${limitation.id} is a note and must have no button label", fix.buttonLabel)
+                    assertTrue("${limitation.id} is a note and must have no targets", fix.targets.isEmpty())
+                }
                 assertTrue("${limitation.id} must say what it affects", limitation.affects.isNotEmpty())
             }
         }

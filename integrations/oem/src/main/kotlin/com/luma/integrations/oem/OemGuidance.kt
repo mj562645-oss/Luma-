@@ -14,7 +14,8 @@ data class OemSnapshot(
     /** The first target per fix that this device actually has; a fix missing here has no button. */
     val targets: Map<OemFix, OemFixTarget>,
 ) {
-    fun hasFix(fix: OemFix): Boolean = targets.containsKey(fix)
+    /** True only for an actionable fix whose screen this device actually has. */
+    fun hasFix(fix: OemFix): Boolean = fix.isActionable && targets.containsKey(fix)
 }
 
 /**

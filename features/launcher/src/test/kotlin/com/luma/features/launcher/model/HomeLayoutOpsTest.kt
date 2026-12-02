@@ -174,7 +174,9 @@ class HomeLayoutOpsTest {
         assertEquals(listOf("a", "c", "d", "y"), pruned.items.map { it.packageName })
         assertEquals(listOf("y"), pruned.dockPackages())
         assertEquals(listOf(0), pruned.items.filter { it.area == HomeArea.DOCK }.map { it.slot })
-        assertTrue(pruned.items.filter { it.area == HomeArea.PAGE }.all { it.slot == 0 })
+        // Slots are dense per page again: b and x are gone, nothing keeps a gap where they were.
+        assertEquals(listOf(0), pruned.items.filter { it.area == HomeArea.PAGE && it.page == 0 }.map { it.slot })
+        assertEquals(listOf(0, 1), pruned.items.filter { it.area == HomeArea.PAGE && it.page == 1 }.sortedBy { it.slot }.map { it.slot })
     }
 
     @Test
@@ -442,7 +444,9 @@ class DropTargetResolverTest {
     fun `grid pointer maps to the cell under it in reading order, with the zone it fell in`() {
         assertEquals(DropTarget.PageSlot(0, 0, CellZone.START), DropTargetResolver.resolve(Offset(10f, 110f), zones, 4, 4, 0, 3))
         assertEquals(DropTarget.PageSlot(2, 6, CellZone.CENTER), DropTargetResolver.resolve(Offset(600f, 350f), zones, 4, 4, 2, 3))
-        assertEquals(DropTarget.PageSlot(3, 15, CellZone.END), DropTargetResolver.resolve(Offset(999f, 899f), zones, 4, 4, 0, 3))
+        // The resolver echoes the page it is given (the one being dragged over); slot 15 is the last cell.
+        assertEquals(DropTarget.PageSlot(0, 15, CellZone.END), DropTargetResolver.resolve(Offset(999f, 899f), zones, 4, 4, 0, 3))
+        assertEquals(DropTarget.PageSlot(3, 15, CellZone.END), DropTargetResolver.resolve(Offset(999f, 899f), zones, 4, 4, 3, 3))
     }
 
     @Test

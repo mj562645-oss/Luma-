@@ -26,6 +26,6 @@ object MediaIntegrationModule : LumaModuleDescriptor {
     override val responsibilities: List<String> = listOf(
         "MediaSession transport controls",
         "Now-playing metadata",
-        "Observed only while a Luma surface is showing; "route-aware output" is not attempted",
+        "Observed only while a Luma surface is showing; “route-aware output” is not attempted",
     )
 }

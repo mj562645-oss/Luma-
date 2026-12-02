@@ -28,7 +28,7 @@ object AlarmIntegrationModule : LumaModuleDescriptor {
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
         "AlarmClock contract: set alarm / set timer / show alarms, with the clock app confirming",
-        "Exact-alarm gating (Android 12+ "Alarms & reminders"); inexact fallback reported, never requested via USE_EXACT_ALARM",
+        "Exact-alarm gating (Android 12+ “Alarms & reminders”); inexact fallback reported, never requested via USE_EXACT_ALARM",
         "One-shot scheduled actions over AlarmManager to a non-exported receiver (profile switch, settings)",
         "Rendering schedule: planner (pure) + coordinator re-armed on every settings change and process start",
     )

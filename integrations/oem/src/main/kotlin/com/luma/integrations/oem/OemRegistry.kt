@@ -25,13 +25,27 @@ sealed interface OemFixTarget {
     data class Standard(val action: String, val packageUri: Boolean = false) : OemFixTarget
 }
 
-/** What the user can do about a limitation, and the words to say when no OEM screen exists. */
+/**
+ * What the user can do about a limitation, and the words to say when no OEM screen exists.
+ *
+ * An *actionable* fix has a [buttonLabel] and at least one [targets] entry ending in a
+ * standard Android screen. A purely informational note (nothing to open, the registry just
+ * wants the user to know) has `buttonLabel = null` and no targets — it never renders a
+ * button that could not do anything.
+ */
 data class OemFix(
-    val buttonLabel: String,
+    val buttonLabel: String?,
     /** The path by hand, for when the OEM screen is missing or renamed between versions. */
     val instruction: String,
     val targets: List<OemFixTarget> = emptyList(),
-)
+) {
+    val isActionable: Boolean get() = buttonLabel != null && targets.isNotEmpty()
+
+    init {
+        if (buttonLabel == null) require(targets.isEmpty()) { "A note with no button must not list targets" }
+        else require(targets.isNotEmpty()) { "An actionable fix needs at least one target" }
+    }
+}
 
 /** One documented, observable way this OEM's software gets in Luma's way. */
 data class OemLimitation(
@@ -134,9 +148,8 @@ object OemRegistry {
             "headroom) before choosing a rendering profile, so a misbehaving blur driver shows up as a lower profile, not as artefacts.",
         affects = setOf(LumaFeature.GLASS_RENDERING),
         fix = OemFix(
-            buttonLabel = "Rendering profile",
-            instruction = "Nothing to do. If glass looks wrong, pick a lower profile in the Playground's performance card.",
-            targets = emptyList(),
+            buttonLabel = null, // informational: the remedy lives inside Luma (Playground → Rendering profile)
+            instruction = "Nothing to fix in system settings. If glass looks wrong, open Luma's Playground → performance card and pick a lower rendering profile.",
         ),
     )
 
@@ -197,7 +210,7 @@ object OemRegistry {
         affects = setOf(LumaFeature.NOTIFICATION_LISTENER, LumaFeature.KEYBOARD, LumaFeature.SCHEDULED_ACTIONS, LumaFeature.HOME),
         fix = OemFix(
             buttonLabel = "Open battery optimisation",
-            instruction = "Find Luma OS in the list and choose “Don't optimise” / “Unrestricted”. Lock Luma OS in Recents as well.",
+            instruction = "Apps → Luma OS → Battery → “Don't optimise” / “Unrestricted”. Lock Luma OS in Recents as well.",
             targets = listOf(
                 OemFixTarget.Standard(IGNORE_BATTERY_OPTIMISATION),
                 OemFixTarget.Standard(APP_DETAILS, packageUri = true),

@@ -93,7 +93,8 @@ class LumaSettingsActionHandler(private val repository: com.luma.core.preference
                 patch.refraction?.let { next = next.copy(tuning = next.tuning.copy(refraction = it)) }
                 patch.edgeHighlights?.let { next = next.copy(tuning = next.tuning.copy(edgeHighlights = it)) }
                 patch.dynamicTint?.let { next = next.copy(tuning = next.tuning.copy(dynamicTint = it)) }
-                next
+                // The patch came over IPC: clamp before anything renders it (see GlassTuning.coerced).
+                next.copy(tuning = next.tuning.coerced())
             }
             ActionResult.Success("Glass updated")
         }

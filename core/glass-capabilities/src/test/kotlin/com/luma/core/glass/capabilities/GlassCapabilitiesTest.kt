@@ -48,14 +48,35 @@ private fun device(
 
 class GlassTuningTest {
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `constructor rejects out of range intensity`() {
-        GlassTuning(intensity = 1.4f)
+    @Test
+    fun `constructor represents a corrupt stored value so coerced can repair it`() {
+        // The value object is also the shape untrusted input arrives in: throwing here would
+        // turn one bad dial into a crash on the settings read. The gate is coerced().
+        val corrupt = GlassTuning(intensity = 1.4f, blur = -0.1f)
+        val repaired = corrupt.coerced()
+        assertEquals(1f, repaired.intensity, EPS)
+        assertEquals(0f, repaired.blur, EPS)
+        assertEquals(GlassTokens.DefaultTransparency, repaired.transparency, EPS)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `constructor rejects negative blur`() {
-        GlassTuning(blur = -0.1f)
+    @Test
+    fun `NaN and infinite dials never reach the renderer`() {
+        val coerced = GlassTuning(
+            intensity = Float.NaN,
+            blur = Float.POSITIVE_INFINITY,
+            transparency = Float.NEGATIVE_INFINITY,
+            refraction = Float.NaN,
+            edgeHighlights = Float.NaN,
+            dynamicTint = Float.NaN,
+        ).coerced()
+
+        assertEquals(GlassTokens.DefaultIntensity, coerced.intensity, EPS)
+        assertEquals(GlassTokens.MaxBlur, coerced.blur, EPS)
+        assertEquals(GlassTokens.MinTransparency, coerced.transparency, EPS)
+        assertEquals(GlassTokens.DefaultRefraction, coerced.refraction, EPS)
+        assertEquals(GlassTokens.DefaultEdgeHighlight, coerced.edgeHighlights, EPS)
+        assertEquals(GlassTokens.DefaultDynamicTint, coerced.dynamicTint, EPS)
+        assertFalse(coerced.intensity.isNaN())
     }
 
     @Test

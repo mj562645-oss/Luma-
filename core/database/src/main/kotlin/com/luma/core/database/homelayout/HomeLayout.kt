@@ -78,6 +78,20 @@ data class HomeArrangement(
         is HomeKey.Folder -> folders.any { it.id == key.id }
     }
 
+    private val pageCells: List<HomeCell> by lazy {
+        val cells = items.filter { it.area == HomeArea.PAGE }.map { HomeCell.App(it) } + folders.map { HomeCell.Folder(it) }
+        cells.sortedWith(compareBy({ it.page }, { it.slot }))
+    }
+
+    /** Every cell on [page] in reading order. Bad data (two things in one slot) counts once. */
+    fun pageCells(page: Int): List<HomeCell> {
+        val seen = HashSet<Int>()
+        return pageCells.filter { it.page == page && seen.add(it.slot) }
+    }
+
+    /** The cell at a page position, if any — what a drag's centre-drop lands on. */
+    fun cellAt(page: Int, slot: Int): HomeCell? = pageCells(page).firstOrNull { it.slot == slot }
+
     /** Every package on Home, on a cell or inside a folder. */
     val packages: Set<String> get() = items.map { it.packageName }.toSet() + folders.flatMap { it.members }
 
@@ -101,8 +115,8 @@ data class HomeLayoutSnapshot(
     /** First run: no layout has ever been written, so the default one is generated. */
     val needsFirstRunLayout: Boolean get() = !initialised
 
-    /** Pages the layout occupies; always at least one so there is a home to show. */
-    val pageCount: Int get() = (allCells.filter { it.area == HomeArea.PAGE }.maxOfOrNull { it.page } ?: -1) + 1
+    /** Pages the pager must show. An empty home still shows one (empty) page, never zero. */
+    val pageCount: Int get() = ((allCells.filter { it.area == HomeArea.PAGE }.maxOfOrNull { it.page } ?: -1) + 1).coerceAtLeast(1)
 
     /** Apps on [page] (folders excluded). */
     fun pageItems(page: Int): List<HomeItem> =

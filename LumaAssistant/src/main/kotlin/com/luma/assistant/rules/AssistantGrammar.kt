@@ -53,7 +53,9 @@ object AssistantGrammar {
         if (lower == "help" || lower.startsWith("what can you do")) return ParsedCommand.Help
 
         if (lower.startsWith("flashlight") || lower.startsWith("torch")) {
-            val rest = lower.substringAfter(' ').trim()
+            // The bare keyword ("Flashlight") means "on"; `substringAfter(' ')` would echo the
+            // whole word when there is no space, so the keyword itself is stripped first.
+            val rest = lower.substringAfter(' ', "").trim()
             return when {
                 rest.isEmpty() || rest == "on" || rest.startsWith("turn on") || rest.startsWith("switch on") -> ParsedCommand.Flashlight(on = true)
                 rest == "off" || rest.startsWith("turn off") || rest.startsWith("switch off") -> ParsedCommand.Flashlight(on = false)

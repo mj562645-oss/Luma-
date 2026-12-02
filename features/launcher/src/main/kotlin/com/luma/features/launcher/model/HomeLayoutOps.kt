@@ -264,7 +264,7 @@ object HomeLayoutOps {
         }
 
         fun insertOnPage(key: HomeKey, page: Int, slot: Int) {
-            while (pages.size <= page) pages += mutableListOf()
+            while (pages.size <= page) pages.add(mutableListOf())
             val target = pages[page]
             target.add(slot.coerceIn(0, target.size), key)
         }
@@ -300,7 +300,7 @@ object HomeLayoutOps {
             while (p < pages.size) {
                 while (pages[p].size > pageCapacity) {
                     val overflow = pages[p].removeAt(pages[p].size - 1)
-                    while (pages.size <= p + 1) pages += mutableListOf()
+                    while (pages.size <= p + 1) pages.add(mutableListOf())
                     pages[p + 1].add(0, overflow)
                 }
                 p++
@@ -311,7 +311,7 @@ object HomeLayoutOps {
         fun fitDock(dockCapacity: Int, pageCapacity: Int) {
             while (dock.size > dockCapacity) {
                 val evicted = dock.removeAt(dock.size - 1)
-                if (pages.isEmpty()) pages += mutableListOf()
+                if (pages.isEmpty()) pages.add(mutableListOf())
                 pages[0].add(evicted)
                 flow(fromPage = 0, pageCapacity)
             }
@@ -372,14 +372,14 @@ object HomeLayoutOps {
                     val knownFolder = key !is HomeKey.Folder || folders.containsKey(key.id)
                     val admissible = knownFolder && cell.page in pages.indices && seenKeys.add(key) &&
                         (key !is HomeKey.App || seenPackages.add(key.packageName))
-                    if (admissible) pages[cell.page] += key
+                    if (admissible) pages[cell.page].add(key)
                 }
 
-                val dock = layout.items
+                val dock: MutableList<HomeKey> = layout.items
                     .filter { it.area == HomeArea.DOCK }
                     .sortedBy { it.slot }
                     .mapNotNull { item ->
-                        val key = HomeKey.App(item.packageName)
+                        val key: HomeKey = HomeKey.App(item.packageName)
                         if (seenKeys.add(key) && seenPackages.add(item.packageName)) key else null
                     }
                     .toMutableList()

@@ -19,7 +19,8 @@ sealed class AppResult<out T> {
 
     fun errorOrNull(): AppError? = (this as? Failure)?.error
 
-    fun getOrDefault(default: T): T = getOrNull() ?: default
+    /** `@UnsafeVariance`: `T` is `out`, but a default of the success type is exactly what this takes (as `List.get` does). */
+    fun getOrDefault(default: @UnsafeVariance T): T = getOrNull() ?: default
 
     fun <R> map(transform: (T) -> R): AppResult<R> = when (this) {
         is Ok -> Ok(transform(value))
