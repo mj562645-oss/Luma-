@@ -50,7 +50,6 @@ import com.luma.os.BuildConfig
 import com.luma.core.common.log.LumaLog
 import com.luma.os.LumaGraph
 import com.luma.os.ModuleInventory
-import com.luma.os.assistant.AssistantConnection
 import com.luma.os.assistant.AssistantConnectionStatus
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch

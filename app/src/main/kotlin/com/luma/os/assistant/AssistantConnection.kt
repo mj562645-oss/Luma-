@@ -12,7 +12,6 @@ import android.os.Messenger
 import com.luma.assistant.contract.AssistantCapabilities
 import com.luma.assistant.contract.AssistantRequest
 import com.luma.assistant.contract.AssistantResponse
-import com.luma.assistant.contract.AssistantStatus
 import com.luma.assistant.contract.AssistantContract
 import com.luma.assistant.contract.AssistantContractCodec
 import com.luma.core.common.log.LumaLog
