@@ -35,6 +35,7 @@ object LauncherModule : LumaModuleDescriptor {
     override val responsibilities: List<String> = listOf(
         "Default-home resolution",
         "Adaptive app grid and glass dock",
+        "Folders: drop an app onto another to make one, open, rename, unpack, remove",
         "App library and search",
         "Home settings: wallpaper, reset, default Home",
     )

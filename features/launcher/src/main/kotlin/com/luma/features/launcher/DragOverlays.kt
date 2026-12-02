@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.luma.core.database.homelayout.HomeKey
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassSurface
 import com.luma.core.glass.LocalGlassMaterial
@@ -64,9 +65,16 @@ internal fun RemoveTarget(
     }
 }
 
-/** The copy of the dragged item that follows the finger, in root pixels. */
+/** The copy of the dragged cell — an app icon or a folder tile — that follows the finger, in root pixels. */
 @Composable
-internal fun DragGhost(app: LauncherApp?, packageName: String, pointer: Offset, density: Density, modifier: Modifier = Modifier) {
+internal fun DragGhost(
+    key: HomeKey,
+    folderMembers: List<String>,
+    appsByPackage: Map<String, LauncherApp>,
+    pointer: Offset,
+    density: Density,
+    modifier: Modifier = Modifier,
+) {
     val iconPx = with(density) { 56.dp.roundToPx() }
     Column(
         modifier
@@ -79,6 +87,9 @@ internal fun DragGhost(app: LauncherApp?, packageName: String, pointer: Offset, 
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(app = app, packageName = packageName, size = 56.dp)
+        when (key) {
+            is HomeKey.App -> AppIcon(app = appsByPackage[key.packageName], packageName = key.packageName, size = 56.dp)
+            is HomeKey.Folder -> FolderGlyph(members = folderMembers, appsByPackage = appsByPackage, size = 56.dp)
+        }
     }
 }

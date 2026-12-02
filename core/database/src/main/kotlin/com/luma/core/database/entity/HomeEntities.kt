@@ -22,7 +22,7 @@ data class HomeLayoutEntity(
     val sortOrder: Int,
 )
 
-/** A single item placed on a [HomeLayoutEntity]: app shortcut, folder or widget. */
+/** A single item placed on a [HomeLayoutEntity]: an app shortcut today (widgets later). Folders have their own table. */
 @Entity(
     tableName = "home_items",
     foreignKeys = [
@@ -45,6 +45,34 @@ data class HomeItemEntity(
     val positionY: Int,
     val spanX: Int,
     val spanY: Int,
+    val sortOrder: Int,
+)
+
+/**
+ * A folder on a [HomeLayoutEntity]: one cell whose apps are [memberPackages], stored
+ * comma-separated in display order (Android package names cannot contain commas).
+ * `positionX` / `positionY` follow the item convention: page and slot. Folders are
+ * page-only, so there is no dock marker to expect here.
+ */
+@Entity(
+    tableName = "home_folders",
+    foreignKeys = [
+        ForeignKey(
+            entity = HomeLayoutEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["layoutId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("layoutId")],
+)
+data class HomeFolderEntity(
+    @PrimaryKey val id: String,
+    val layoutId: String,
+    val title: String?,
+    val memberPackages: String,
+    val positionX: Int,
+    val positionY: Int,
     val sortOrder: Int,
 )
 

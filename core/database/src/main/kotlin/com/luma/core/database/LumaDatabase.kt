@@ -10,6 +10,7 @@ import com.luma.core.database.entity.ControlTileEntity
 import com.luma.core.database.entity.DeviceProfileEntity
 import com.luma.core.database.entity.GestureBindingEntity
 import com.luma.core.database.entity.GlassMaterialEntity
+import com.luma.core.database.entity.HomeFolderEntity
 import com.luma.core.database.entity.HomeItemEntity
 import com.luma.core.database.entity.HomeLayoutEntity
 import com.luma.core.database.entity.IconConfigurationEntity
@@ -40,6 +41,7 @@ import com.luma.core.database.entity.WidgetConfigurationEntity
         AnimationProfileEntity::class,
         HomeLayoutEntity::class,
         HomeItemEntity::class,
+        HomeFolderEntity::class,
         WidgetConfigurationEntity::class,
         ControlTileEntity::class,
         GestureBindingEntity::class,
@@ -57,7 +59,8 @@ abstract class LumaDatabase : RoomDatabase() {
     abstract fun systemDao(): SystemDao
 
     companion object {
-        const val VERSION = 1
+        /** 1: Phase 1 schema · 2: launcher folders (`home_folders`). See [LumaMigrations]. */
+        const val VERSION = 2
         const val NAME = "luma-os.db"
     }
 }

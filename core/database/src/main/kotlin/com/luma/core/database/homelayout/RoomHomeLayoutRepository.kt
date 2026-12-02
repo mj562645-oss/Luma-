@@ -24,24 +24,31 @@ class RoomHomeLayoutRepository(
     override val layout: Flow<HomeLayoutSnapshot> = combine(
         dao.observeLayouts(),
         dao.observeItems(LAYOUT_ID),
-    ) { layouts, items ->
-        HomeLayoutMapper.toSnapshot(items, hasDefaultLayout = layouts.any { it.isDefault })
+        dao.observeFolders(LAYOUT_ID),
+    ) { layouts, items, folders ->
+        HomeLayoutMapper.toSnapshot(items, hasDefaultLayout = layouts.any { it.isDefault }, folderEntities = folders)
     }
         .catch { error ->
             LumaLog.e(TAG, "Home layout unreadable, showing an empty home", error)
             emit(HomeLayoutSnapshot())
         }
 
-    override suspend fun current(): HomeLayoutSnapshot = HomeLayoutMapper.toSnapshot(
-        dao.observeItems(LAYOUT_ID).first(),
-        hasDefaultLayout = dao.getDefaultLayout()?.isDefault == true,
-    )
+    override suspend fun current(): HomeLayoutSnapshot {
+        val hasDefaultLayout = dao.getDefaultLayout()?.isDefault == true
+        return HomeLayoutMapper.toSnapshot(
+            dao.observeItems(LAYOUT_ID).first(),
+            hasDefaultLayout = hasDefaultLayout,
+            folderEntities = dao.observeFolders(LAYOUT_ID).first(),
+        )
+    }
 
-    override suspend fun replaceAll(items: List<HomeItem>) {
+    override suspend fun replaceAll(arrangement: HomeArrangement) {
         database.withTransaction {
             ensureLayoutRow(columns = FALLBACK_COLUMNS, rows = FALLBACK_ROWS)
+            dao.clearFolders(LAYOUT_ID)
             dao.clearItems(LAYOUT_ID)
-            dao.upsertItems(items.mapIndexed { index, item -> HomeLayoutMapper.toEntity(item, LAYOUT_ID, index) })
+            dao.upsertItems(arrangement.items.mapIndexed { index, item -> HomeLayoutMapper.toEntity(item, LAYOUT_ID, index) })
+            dao.upsertFolders(arrangement.folders.mapIndexed { index, folder -> HomeLayoutMapper.toFolderEntity(folder, LAYOUT_ID, index) })
         }
     }
 

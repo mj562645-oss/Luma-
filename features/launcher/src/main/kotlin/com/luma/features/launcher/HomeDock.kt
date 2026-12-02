@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.luma.core.database.homelayout.HomeItem
+import com.luma.core.database.homelayout.HomeKey
 import com.luma.core.design.LumaShapes
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassIconButton
@@ -43,7 +44,7 @@ internal fun HomeDock(
     items: List<HomeItem>,
     capacity: Int,
     appsByPackage: Map<String, LauncherApp>,
-    dragging: String?,
+    dragging: HomeKey?,
     drag: DragController,
     onTap: (String) -> Unit,
     onOpenDrawer: () -> Unit,
@@ -67,7 +68,7 @@ internal fun HomeDock(
                 repeat(capacity) { index ->
                     Box(Modifier.weight(1f).height(DOCK_HEIGHT), contentAlignment = Alignment.Center) {
                         items.getOrNull(index)?.let { item ->
-                            DockItem(item, appsByPackage[item], dragging == item.packageName, drag, onTap)
+                            DockItem(item, appsByPackage[item], dragging == HomeKey.App(item.packageName), drag, onTap)
                         }
                     }
                 }
@@ -105,7 +106,7 @@ private fun DockItem(
             .clickable(enabled = !dimmed) { onTap(item.packageName) }
             .pointerInput(drag, item.packageName) {
                 awaitLongPressDrag(
-                    onDragStart = { pressed -> drag.start(item.packageName, origin + pressed) },
+                    onDragStart = { pressed -> drag.start(HomeKey.App(item.packageName), origin + pressed) },
                     onDrag = { delta -> drag.moveBy(delta) },
                     onEnd = { drag.drop() },
                     onCancel = { drag.cancel() },

@@ -25,8 +25,8 @@ over a versioned, allowlisted IPC contract.
 
 Phases 1 (Foundation), 2 (Visual System), 3 (Glass Layer), 4 (Launcher), 5 (Control
 Center / Gestures / Ambient, Notifications / Media, Keyboard, Widgets), 6 (Alarms and the
-scheduled profile, Luma Assistant) and 7 (OEM registry, SystemUI boundary) are
-implemented. Nothing is **faked**: where the platform forbids something, the status table
+scheduled profile, Luma Assistant), 7 (OEM registry, SystemUI boundary) and 8 (Launcher
+folders) are implemented. Nothing is **faked**: where the platform forbids something, the status table
 says so, and the one module that cannot ship in an ordinary APK (`integrations:system-ui`)
 is kept off its classpath rather than stubbed.
 
@@ -42,7 +42,7 @@ is kept off its classpath rather than stubbed.
 | Project + module architecture (34 modules) | ✅ Implemented |
 | Gradle configuration, version catalog, wrapper | ✅ Implemented |
 | Application + feature manifests | ✅ Implemented |
-| Room database (13 entities, 4 DAO groups, migration planner) | ✅ Implemented |
+| Room database (14 entities, 3 DAO groups, migration planner; schema v2 with migration 1 → 2) | ✅ Implemented |
 | DataStore preferences | ✅ Implemented |
 | Device capability detection | ✅ Implemented |
 | Permission management architecture | ✅ Implemented |
@@ -82,7 +82,7 @@ is kept off its classpath rather than stubbed.
 | **Phase 6.1** (fix) — `SET_ALARM` declared: the `CreateAlarm` action has used the AlarmClock contract since Phase 1 without the permission Android requires | ✅ Implemented |
 | **Phase 6.2** — Luma Assistant APK: typed commands parsed on-device by a small deterministic grammar (`flashlight off`, `alarm 7:30 pm gym`, `open display settings`, `call 0777…`, `open WhatsApp`, `help`) into allowlisted actions it performs from its own process (torch via CameraManager with Camera permission requested in its own screen; alarms via the AlarmClock contract; system settings screens; dialer with confirmation; app launch by label) — never guessing, refusing what it cannot do; Luma OS side: `AssistantConnection.execute`, `AssistantQuery` through the dispatcher, an "Ask Luma Assistant" card with a confirmation dialog for sensitive replies; bound only while a Luma screen is in front | ✅ Implemented — needs the assistant APK installed and signed to pair |
 | Hosting other apps' widgets (`AppWidgetHost` + system bind confirmation) | ⬜ Not yet — not shown as available |
-| Launcher folders | ⬜ Not yet |
+| **Phase 8** — Launcher folders (`features:launcher`, `core:database` v2): drop an app squarely on another app to make a folder (2 × 2 preview tile), drop on a folder to join it, folder on folder merges; a folder is one cell that flows with the page; folders stay off the dock. Open → glass sheet: launch, rename, take out, unpack, remove (confirmed). Edge quarters of a cell still reorder. First real Room migration (1 → 2, `home_folders`); uninstalled apps are pruned out of folders too | ✅ Implemented — schema 2 JSON exports on first build; migration SQL is hand-written and unverified until then |
 | **Phase 7.1** — OEM registry (`integrations:oem`): per-manufacturer limitation registry (Samsung, Xiaomi, Huawei, Oppo, Vivo; OnePlus battery; stock Android claims nothing) with hand-written fix paths and vendor screens resolved at runtime — the app's own system page is always the fallback. Shown under App Glass → "On this device"; Luma never flips a vendor switch itself | ✅ Implemented |
 | **Phase 7.2** — SystemUI boundary (`integrations:system-ui`): the contract a *privileged* build would implement (`SystemUiHooks`, four named surfaces) and an implementation that answers "unavailable" to everything. **Not** on the ordinary APK's classpath (no `:app` dependency) — enforced by the build. See `docs/SYSTEMUI_CONTRACT.md` | ✅ Boundary implemented — no SystemUI change is possible or claimed in this APK |
 | Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Needs a platform-signed or privileged-app build; the boundary exists (7.2), the integration does not. Never claimed as available |
@@ -197,6 +197,8 @@ Phase 5 is being delivered in sub-phases, one feature set at a time; each is com
 
 **5.2 — Notifications and media.** A real `NotificationListenerService`, bound by Android only after the user grants notification access, feeds a glass list grouped by app. Each app can be hidden in Luma without touching the system shade; items Luma saw dismissed go into a bounded, clearable, on-device history. Opening uses the notification's own `PendingIntent`, dismissing uses the listener API, and Luma says plainly that it cannot reply or change another app's sounds. The same grant lets `MediaSessionManager` show now-playing and transport in the Control Center and serve `MediaCommand` gestures.
 
+**8 — Launcher folders.** Drop an app onto another app and Luma makes a folder — the app under your finger first, the one you dropped second — shown as a glass tile with a 2 × 2 preview of its first four apps and its name underneath. Drop on a folder to add to it; drop a folder on a folder to merge them. A folder is *one cell*: it takes a slot, moves and overflows with the page like any app, and it never goes in the dock (a dock slot is one tap, a folder is two). The outer quarters of a cell still mean "insert before / after", so reordering works exactly as before; only a drop squarely on another app folds. Tap a folder for a glass sheet: tap an app to open it, long-press to take it out (it lands on the folder's page), rename it (blank = "Folder"), **Unpack** to put every app back on the page in place of the folder, or **Remove** — after a confirmation — to take it off Home (nothing is uninstalled). Everything is still one pure `HomeLayoutOps` operation per gesture persisted as a whole-layout write; uninstalling an app also removes it from any folder, and a folder left empty goes. Storage is the project's first real Room migration (1 → 2: a new `home_folders` table, nothing existing touched); the `MigrationPlanner` test now has a chain to check. The migration's SQL is written to match Room's generated schema exactly, but the schema JSON only exists once KSP has run — the first build is the real test of it.
+
 **7.1 — OEM limitations.** Every vendor's Android kills background work differently, and Luma now says which ones do it on *your* device instead of failing silently. `integrations:oem` holds a registry keyed by `Build.MANUFACTURER`: Samsung (sleeping apps), Xiaomi (autostart + "show pop-up windows while running in the background"), Huawei (app launch management + the EMUI blur note), Oppo and Vivo (background start-up), OnePlus (battery optimisation only). Each entry names what happens, what it affects in Luma, the hand-written path through the vendor's UI, and one or more **component targets** — because these screens are renamed between OS versions, every target is resolved through `PackageManager` before it is offered, and the app's own system details page (`ACTION_APPLICATION_DETAILS_SETTINGS`) is always the last fallback. The card appears under App Glass → "On this device" only when there is something to say; stock Android and Pixel show nothing. Luma opens the vendor's screen and lets you flip the switch — it never claims to have changed a vendor setting it cannot reach.
 
 **7.2 — SystemUI, honestly.** The one thing Luma cannot do as an ordinary APK is change what `com.android.systemui` draws: the notification shade, the status and navigation bar scrims, the Recents backdrop. No permission a user can grant reaches them; it takes the ROM's platform key or a privileged-app slot. So Phase 7.2 ships the *boundary*, not a fake: `integrations:system-ui` defines `SystemUiHooks` (available / capabilities / material refresh), names the four surfaces in an enum so docs and code cannot drift, and provides `UnavailableSystemUiHooks` — the only implementation, unit-tested to stay `available = false`. The module compiles and tests on its own but **is not a dependency of `:app`**, so nothing in the shipped APK can even name a SystemUI capability. What a privileged variant would need (separate build, versioned IPC like `assistant:contract`, no new assumptions in the ordinary APK) is written down in `docs/SYSTEMUI_CONTRACT.md`. Until then the status table says "not available", and that is the truth.
@@ -244,7 +246,7 @@ LumaOS/
 ├── app/                    # Luma OS shell: composition root, navigation, assistant client
 ├── core/
 │   ├── common/             # Result types, dispatchers, time, logging, module descriptors
-│   ├── database/           # Room: 13 entities, DAOs, migrations, provider
+│   ├── database/           # Room: 14 entities, DAOs, migrations (v2), provider
 │   ├── preferences/        # DataStore settings document + mapping
 │   ├── security/           # Android Keystore secret store, signature verification
 │   ├── device/             # Capability detection, power restrictions

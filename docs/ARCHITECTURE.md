@@ -106,18 +106,26 @@ scene's recorded backdrop layer, offset to align, under a `RenderEffect` blur), 
 constructing the expensive path on a device that cannot use it.
 
 ### `core:database`
-One Room database, 13 entities, three DAO groups (`CustomizationDao`, `HomeDao`,
+One Room database, 14 entities, three DAO groups (`CustomizationDao`, `HomeDao`,
 `SystemDao`), a `MigrationPlanner` that validates the migration chain at test time, and
 `LumaDatabaseProvider` as the single connection owner. Schemas are exported to
 `core/database/schemas/` so future migrations are written against the real history.
-Destructive migration is deliberately **not** enabled.
+Destructive migration is deliberately **not** enabled. Schema version is **2**: the first
+real migration (`MIGRATION_1_2`, Phase 8) adds the `home_folders` table; its SQL is
+hand-written to match the entity and must be validated against the exported schema on the
+first build.
 
-`homelayout/` is the Phase 4 Launcher's persistence: `HomeLayoutRepository` (one `Flow`
-of the whole `HomeLayoutSnapshot`, whole-layout writes), `RoomHomeLayoutRepository`
-(two observed tables → one snapshot, `withTransaction`, a default layout row that
-`ensureLayout` / `replaceAll` keep in place), `HomeLayoutMapper` (storage convention:
-dock items are stored with `positionX = -1`, the domain model uses `HomeArea.DOCK`) and
-`HomeLayoutDefaults` (the first-run layout generator).
+`homelayout/` is the Launcher's persistence: `HomeLayoutRepository` (one `Flow` of the
+whole `HomeLayoutSnapshot`, whole-layout writes of a `HomeArrangement` — items *and*
+folders), `RoomHomeLayoutRepository` (three observed tables → one snapshot,
+`withTransaction`, a default layout row that `ensureLayout` / `replaceAll` keep in
+place), `HomeLayoutMapper` (storage convention: dock items are stored with
+`positionX = -1`, the domain model uses `HomeArea.DOCK`; a folder is one `home_folders`
+row with its members as a comma-separated list, because package names cannot contain
+commas and writes are whole-layout anyway) and `HomeLayoutDefaults` (the first-run
+layout generator). The domain types `HomeFolder`, `HomeCell` (app | folder, what the
+grid draws) and `HomeKey` (the identity of anything draggable) live here so both the
+database and the launcher's pure ops speak the same language.
 
 ### `core:preferences`
 `LumaSettings` is one aggregate document. `LumaSettingsMapper` is the only code that knows
@@ -141,13 +149,17 @@ to every action and refuses sensitive ones without an explicit confirmation, so 
 is enforced in one place for every entry point (UI, assistant, future widgets).
 
 ### `features:launcher`
-Luma's home screen (Phase 4). `model/` is pure and unit-tested: `HomeLayoutOps` (the
-only code that changes a layout — move / add / remove / fitDock / prune, with flowing
-pages and dock eviction), `DropTargetResolver` + `DropZones` (pointer and measured
-rectangles → grid slot / dock slot / remove), `LauncherSearch`. `LauncherViewModel` is the
+Luma's home screen (Phase 4; folders in Phase 8). `model/` is pure and unit-tested:
+`HomeLayoutOps` (the only code that changes a layout — move / add / remove / fold /
+removeFromFolder / renameFolder / unpackFolder / fitDock / prune, with flowing pages and
+dock eviction; a folder is one cell identified by `HomeKey.Folder`), `DropTargetResolver`
++ `DropZones` (pointer and measured rectangles → grid slot *with a zone*: outer quarters
+insert before / after, the centre drops onto the occupant → folder; dock slot; remove),
+`LauncherSearch`. `LauncherViewModel` is the
 plain state holder (layout flow + settings + catalog + HOME role; every callback is one
-repository write). `LauncherScreen` and its pieces (`HomeGridPage`, `HomeDock`,
-`AppDrawerSheet`, `HomeSettingsSheet`, `DragController`) are Compose and know nothing
+repository write). `LauncherScreen` and its pieces (`HomeGridPage` with the folder tile
+`FolderGlyph`, `HomeDock`, `AppDrawerSheet`, `HomeFolderSheet`, `HomeSettingsSheet`,
+`DragController`) are Compose and know nothing
 about Android — the activity in `:app` hands them data and callbacks. The exported
 `LauncherActivity` lives in `:app` because it needs the composition root.
 

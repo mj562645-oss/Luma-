@@ -31,19 +31,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.luma.core.database.homelayout.HomeCell
+import com.luma.core.database.homelayout.HomeFolder
 import com.luma.core.database.homelayout.HomeItem
+import com.luma.core.database.homelayout.HomeKey
+import com.luma.core.design.LumaShapes
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassButton
+import com.luma.core.glass.GlassSurface
 import com.luma.integrations.android.LauncherApp
 
 /**
- * One home page: a fixed grid of app shortcuts. It is never lazy — a page holds at
- * most 40 cells, and a fixed grid is what makes slot positions stable during drags.
- * Cells follow the stored slot index directly, so an empty slot stays empty.
+ * One home page: a fixed grid of cells — app shortcuts and folders. It is never lazy — a
+ * page holds at most 40 cells, and a fixed grid is what makes slot positions stable during
+ * drags. Cells follow the stored slot index directly, so an empty slot stays empty.
  */
 @Composable
 internal fun HomeGridPage(
-    items: List<HomeItem>,
+    cells: List<HomeCell>,
     appsByPackage: Map<String, LauncherApp>,
     columns: Int,
     rows: Int,
@@ -52,6 +57,7 @@ internal fun HomeGridPage(
     labelShadow: Shadow?,
     drag: DragController,
     onTap: (String) -> Unit,
+    onOpenFolder: (HomeFolder) -> Unit,
     onLongPressEmpty: () -> Unit,
     onDoubleTapEmpty: () -> Unit,
     onOpenDrawer: () -> Unit,
@@ -60,14 +66,14 @@ internal fun HomeGridPage(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                // Empty cells only: a shortcut's own click consumes the down, so these
-                // never fire on top of a tap or a long-press drag on an app.
+                // Empty cells only: a cell's own click consumes the down, so these never
+                // fire on top of a tap or a long-press drag on an app or a folder.
                 detectTapGestures(onLongPress = { onLongPressEmpty() }, onDoubleTap = { onDoubleTapEmpty() })
             }
             .padding(horizontal = GRID_HORIZONTAL_PADDING, vertical = LumaSpacing.lg),
     ) {
-        val bySlot = remember(items) { items.associateBy { it.slot } }
-        if (items.isEmpty()) {
+        val bySlot = remember(cells) { cells.associateBy { it.slot } }
+        if (cells.isEmpty()) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "This page is empty",
@@ -77,7 +83,7 @@ internal fun HomeGridPage(
                 )
                 Spacer(Modifier.height(LumaSpacing.sm))
                 Text(
-                    text = "Long-press an app in the drawer to pin it here, or drag one onto this page.",
+                    text = "Long-press an app in the drawer to pin it here, or drag one onto this page. Drop an app onto another to make a folder.",
                     style = MaterialTheme.typography.bodySmall,
                     color = labelColor.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,
@@ -94,17 +100,30 @@ internal fun HomeGridPage(
                         repeat(columns) { column ->
                             val slot = row * columns + column
                             Box(Modifier.weight(1f).height(CELL_HEIGHT), contentAlignment = Alignment.TopCenter) {
-                                bySlot[slot]?.let { item ->
-                                    HomeShortcut(
-                                        item = item,
-                                        app = appsByPackage[item.packageName],
+                                when (val cell = bySlot[slot]) {
+                                    is HomeCell.App -> HomeShortcut(
+                                        item = cell.item,
+                                        app = appsByPackage[cell.item.packageName],
                                         cellWidth = cellWidth,
                                         labelColor = labelColor,
                                         labelShadow = labelShadow,
-                                        dimmed = drag.current?.packageName == item.packageName,
+                                        dimmed = drag.current?.key == cell.key,
                                         drag = drag,
                                         onTap = onTap,
                                     )
+
+                                    is HomeCell.Folder -> HomeFolderCell(
+                                        folder = cell.folder,
+                                        appsByPackage = appsByPackage,
+                                        cellWidth = cellWidth,
+                                        labelColor = labelColor,
+                                        labelShadow = labelShadow,
+                                        dimmed = drag.current?.key == cell.key,
+                                        drag = drag,
+                                        onOpenFolder = onOpenFolder,
+                                    )
+
+                                    null -> Unit
                                 }
                             }
                         }
@@ -128,6 +147,7 @@ private fun HomeShortcut(
     onTap: (String) -> Unit,
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
+    val key = HomeKey.App(item.packageName)
     Column(
         Modifier
             .width(cellWidth)
@@ -135,9 +155,9 @@ private fun HomeShortcut(
             .onGloballyPositioned { origin = it.positionInRoot() }
             .graphicsLayer { alpha = if (dimmed) 0.25f else 1f }
             .clickable(enabled = !dimmed) { onTap(item.packageName) }
-            .pointerInput(drag, item.packageName) {
+            .pointerInput(drag, key) {
                 awaitLongPressDrag(
-                    onDragStart = { pressed -> drag.start(item.packageName, origin + pressed) },
+                    onDragStart = { pressed -> drag.start(key, origin + pressed) },
                     onDrag = { delta -> drag.moveBy(delta) },
                     onEnd = { drag.drop() },
                     onCancel = { drag.cancel() },
@@ -155,6 +175,83 @@ private fun HomeShortcut(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** A folder on the page: a glass tile showing up to four of its apps, then its name. Tap opens the folder; long-press and drag moves it. */
+@Composable
+private fun HomeFolderCell(
+    folder: HomeFolder,
+    appsByPackage: Map<String, LauncherApp>,
+    cellWidth: Dp,
+    labelColor: Color,
+    labelShadow: Shadow?,
+    dimmed: Boolean,
+    drag: DragController,
+    onOpenFolder: (HomeFolder) -> Unit,
+) {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val key = HomeKey.Folder(folder.id)
+    Column(
+        Modifier
+            .width(cellWidth)
+            .height(CELL_HEIGHT)
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .graphicsLayer { alpha = if (dimmed) 0.25f else 1f }
+            .clickable(enabled = !dimmed) { onOpenFolder(folder) }
+            .pointerInput(drag, key) {
+                awaitLongPressDrag(
+                    onDragStart = { pressed -> drag.start(key, origin + pressed) },
+                    onDrag = { delta -> drag.moveBy(delta) },
+                    onEnd = { drag.drop() },
+                    onCancel = { drag.cancel() },
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FolderGlyph(members = folder.members, appsByPackage = appsByPackage, size = 56.dp)
+        Spacer(Modifier.height(LumaSpacing.xs))
+        Text(
+            text = folder.label ?: FOLDER_DEFAULT_LABEL,
+            style = MaterialTheme.typography.labelMedium.copy(shadow = labelShadow),
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** What an unnamed folder is called. */
+internal const val FOLDER_DEFAULT_LABEL = "Folder"
+
+/** Apps shown in a folder's tile: a 2 × 2 preview of the first four. */
+private const val FOLDER_PREVIEW_COUNT = 4
+
+/** The folder tile: a glass square with a 2 × 2 preview of the first four apps. */
+@Composable
+internal fun FolderGlyph(
+    members: List<String>,
+    appsByPackage: Map<String, LauncherApp>,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val shown = members.take(FOLDER_PREVIEW_COUNT)
+    val mini = size * 0.42f
+    val gap = size * 0.05f
+    GlassSurface(modifier = modifier.size(size), shape = LumaShapes.medium) {
+        Box(contentAlignment = Alignment.Center) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
+                repeat(2) { row ->
+                    val slice = shown.drop(row * 2).take(2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                        slice.forEach { packageName ->
+                            AppIcon(app = appsByPackage[packageName], packageName = packageName, size = mini)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -35,7 +35,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.luma.core.actions.GestureKind
-import com.luma.core.database.homelayout.HomeItem
+import com.luma.core.database.homelayout.HomeArrangement
+import com.luma.core.database.homelayout.HomeCell
+import com.luma.core.database.homelayout.HomeKey
 import com.luma.core.database.homelayout.HomeLayoutDefaults
 import com.luma.core.database.homelayout.HomeLayoutSnapshot
 import com.luma.core.design.LumaSpacing
@@ -59,9 +61,12 @@ private const val NOTICE_MILLIS = 2_400L
  * navigation bar holds up to [HomeLayoutSnapshot.DOCK_CAPACITY] apps and the button that
  * opens the app drawer (search + every installed app). Swipe up on the pages or tap the
  * dock button to open it; long-press an app there to pin it to the current page. On the
- * grid, long-press and drag to rearrange; drop on the dock to mount an app there; drop on
- * Remove to take it off the home screen. Long-press an empty part of the grid for Home
- * settings (wallpaper, default Home, reset).
+ * grid, long-press and drag to rearrange (the outer quarters of a cell insert before /
+ * after it); drop an app squarely on another app to make a folder, or on a folder to join
+ * it; drop on the dock to mount an app there (folders stay on pages: a dock slot is one
+ * tap); drop on Remove to take a cell off the home screen. Tap a folder to open it on a
+ * sheet. Long-press an empty part of the grid for Home settings (wallpaper, default Home,
+ * reset).
  *
  * Every change is computed by [HomeLayoutOps] (pure) and persisted as one whole-layout
  * write, so what is on screen and what is stored can never drift.
@@ -78,7 +83,7 @@ fun LauncherScreen(
     isDefaultHome: Boolean,
     canRequestHomeRole: Boolean,
     onLaunch: (packageName: String) -> Boolean,
-    onLayoutChange: (items: List<HomeItem>) -> Unit,
+    onLayoutChange: (arrangement: HomeArrangement) -> Unit,
     onWallpaperChange: (mode: WallpaperMode) -> Unit,
     onRequestHomeRole: () -> Unit,
     onOpenHomeSettings: () -> Unit,
@@ -115,8 +120,9 @@ fun LauncherScreen(
         val appsByPackage = remember(apps) { apps.associateBy { it.packageName } }
         val pagerState = rememberPagerState(pageCount = { layout.pageCount })
 
+        val arrangement = layout.arrangement
         val drag = remember { DragController() }
-        drag.items = layout.items
+        drag.layout = arrangement
         drag.onLayoutChange = onLayoutChange
         drag.columns = columns
         drag.rows = rows
@@ -133,14 +139,22 @@ fun LauncherScreen(
         var resetConfirm by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
         var notice by remember { mutableStateOf<String?>(null) }
+        var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+        // Shown inside the folder sheet (its own window hides a notification); cleared with it.
+        var folderFeedback by remember { mutableStateOf<String?>(null) }
+        val openFolder = openFolderId?.let { layout.folder(it) }
 
         fun launch(packageName: String) {
             val label = appsByPackage[packageName]?.label ?: packageName
             if (!onLaunch(packageName)) notice = "Couldn't open $label"
         }
 
-        BackHandler(enabled = resetConfirm || settingsOpen || drawerOpen) {
+        BackHandler(enabled = openFolderId != null || resetConfirm || settingsOpen || drawerOpen) {
             when {
+                openFolderId != null -> {
+                    openFolderId = null
+                    folderFeedback = null
+                }
                 resetConfirm -> resetConfirm = false
                 settingsOpen -> settingsOpen = false
                 else -> {
@@ -152,28 +166,36 @@ fun LauncherScreen(
 
         // Reconciliation with the catalog and the screen. Each effect writes only when
         // something is actually off, so none of them can loop.
-        LaunchedEffect(layout.items, appsByPackage) {
+        LaunchedEffect(arrangement, appsByPackage) {
             // Only once the catalog is known: an empty catalog must never wipe the layout.
             if (apps.isNotEmpty()) {
-                val pruned = HomeLayoutOps.prune(layout.items, appsByPackage.keys)
-                if (pruned.size != layout.items.size) onLayoutChange(pruned)
+                val pruned = HomeLayoutOps.prune(arrangement, appsByPackage.keys)
+                if (pruned != arrangement) onLayoutChange(pruned)
             }
         }
         LaunchedEffect(layout.needsFirstRunLayout, apps, pageCapacity, dockCapacity) {
             if (layout.needsFirstRunLayout && apps.isNotEmpty()) {
-                onLayoutChange(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity))
+                onLayoutChange(HomeArrangement(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity)))
             }
         }
-        LaunchedEffect(layout.dockItems.size, dockCapacity, pageCapacity) {
+        LaunchedEffect(layout.dockItems.size, dockCapacity, pageCapacity, arrangement) {
             if (layout.dockItems.size > dockCapacity) {
-                onLayoutChange(HomeLayoutOps.fitDock(layout.items, dockCapacity, pageCapacity))
+                onLayoutChange(HomeLayoutOps.fitDock(arrangement, dockCapacity, pageCapacity))
             }
         }
-        LaunchedEffect(pageCapacity, dockCapacity, layout.items) {
+        LaunchedEffect(pageCapacity, dockCapacity, arrangement) {
             // A smaller grid (widget strip added, rotation) spills overflow onto the next
             // page instead of dropping the last row; a no-op once everything fits.
-            val fitted = HomeLayoutOps.fitPages(layout.items, pageCapacity, dockCapacity)
-            if (fitted != layout.items) onLayoutChange(fitted)
+            val fitted = HomeLayoutOps.fitPages(arrangement, pageCapacity, dockCapacity)
+            if (fitted != arrangement) onLayoutChange(fitted)
+        }
+        LaunchedEffect(openFolderId, arrangement) {
+            // The open folder is gone (emptied, removed, unpacked): close the sheet over nothing.
+            val id = openFolderId
+            if (id != null && arrangement.folder(id) == null) {
+                openFolderId = null
+                folderFeedback = null
+            }
         }
         LaunchedEffect(notice) {
             if (notice != null) {
@@ -217,7 +239,7 @@ fun LauncherScreen(
                 beyondViewportPageCount = 0,
             ) { page ->
                 HomeGridPage(
-                    items = layout.pageItems(page).filter { apps.isEmpty() || it.packageName in appsByPackage },
+                    cells = layout.pageCells(page).filter { it.isVisibleOnHome(apps, appsByPackage) },
                     appsByPackage = appsByPackage,
                     columns = columns,
                     rows = rows,
@@ -226,6 +248,10 @@ fun LauncherScreen(
                     labelShadow = labelShadow,
                     drag = drag,
                     onTap = ::launch,
+                    onOpenFolder = { folder ->
+                        openFolderId = folder.id
+                        folderFeedback = null
+                    },
                     onLongPressEmpty = { settingsOpen = true },
                     onDoubleTapEmpty = { onGesture(GestureKind.DOUBLE_TAP) },
                     onOpenDrawer = { drawerOpen = true },
@@ -240,7 +266,7 @@ fun LauncherScreen(
                 items = layout.dockItems.filter { apps.isEmpty() || it.packageName in appsByPackage },
                 capacity = dockCapacity,
                 appsByPackage = appsByPackage,
-                dragging = drag.current?.packageName,
+                dragging = drag.current?.key,
                 drag = drag,
                 onTap = ::launch,
                 onOpenDrawer = { drawerOpen = true },
@@ -258,14 +284,15 @@ fun LauncherScreen(
                 dockCapacity = dockCapacity,
             )
             RemoveTarget(
-                label = appsByPackage[state.packageName]?.label ?: "app",
+                label = dragLabel(state.key, appsByPackage),
                 hovered = target == DropTarget.Remove,
                 onPositioned = { drag.removeZone = it },
                 modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().zIndex(2f),
             )
             DragGhost(
-                app = appsByPackage[state.packageName],
-                packageName = state.packageName,
+                key = state.key,
+                folderMembers = (state.key as? HomeKey.Folder)?.let { layout.folder(it.id)?.members } ?: emptyList(),
+                appsByPackage = appsByPackage,
                 pointer = state.pointer,
                 density = density,
                 modifier = Modifier.zIndex(3f),
@@ -283,8 +310,8 @@ fun LauncherScreen(
             },
             onOpen = { launch(it.packageName) },
             onPin = { app ->
-                val next = HomeLayoutOps.add(layout.items, app.packageName, pagerState.settledPage, pageCapacity, dockCapacity)
-                if (next == layout.items) {
+                val next = HomeLayoutOps.add(arrangement, app.packageName, pagerState.settledPage, pageCapacity, dockCapacity)
+                if (next == arrangement) {
                     notice = "${app.label} is already on your Home"
                 } else {
                     onLayoutChange(next)
@@ -296,6 +323,39 @@ fun LauncherScreen(
                 settingsOpen = true
             },
             feedback = notice,
+        )
+
+        HomeFolderSheet(
+            visible = openFolderId != null,
+            folder = openFolder,
+            appsByPackage = appsByPackage,
+            onDismiss = {
+                openFolderId = null
+                folderFeedback = null
+            },
+            onLaunch = ::launch,
+            onRename = { label ->
+                openFolder?.let { folder -> onLayoutChange(HomeLayoutOps.renameFolder(arrangement, folder.id, label)) }
+            },
+            onRemoveMember = { packageName ->
+                openFolder?.let { folder ->
+                    onLayoutChange(HomeLayoutOps.removeFromFolder(arrangement, folder.id, packageName, pageCapacity, dockCapacity))
+                    folderFeedback = "Took ${appsByPackage[packageName]?.label ?: packageName} out — it's on page ${folder.page + 1}"
+                }
+            },
+            onUnpack = {
+                openFolder?.let { folder ->
+                    onLayoutChange(HomeLayoutOps.unpackFolder(arrangement, folder.id, pageCapacity, dockCapacity))
+                    notice = "Unpacked ${folder.label ?: "folder"} onto page ${folder.page + 1}"
+                }
+            },
+            onRemoveFolder = {
+                openFolder?.let { folder ->
+                    onLayoutChange(HomeLayoutOps.remove(arrangement, HomeKey.Folder(folder.id)))
+                    notice = "Removed ${folder.label ?: "folder"} from Home"
+                }
+            },
+            feedback = folderFeedback,
         )
 
         HomeSettingsSheet(
@@ -319,7 +379,7 @@ fun LauncherScreen(
             onConfirm = {
                 resetConfirm = false
                 settingsOpen = false
-                onLayoutChange(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity))
+                onLayoutChange(HomeArrangement(HomeLayoutDefaults.populate(apps.map { it.packageName }, pageCapacity, dockCapacity)))
                 notice = "Home layout reset"
             },
         )
@@ -343,4 +403,16 @@ fun LauncherScreen(
     DisposableEffect(drag) {
         onDispose { drag.cancel() }
     }
+}
+
+/** Cells to draw: apps only once the catalog knows them (an empty catalog is "not loaded yet"); folders always. */
+private fun HomeCell.isVisibleOnHome(apps: List<LauncherApp>, appsByPackage: Map<String, LauncherApp>): Boolean = when (this) {
+    is HomeCell.App -> apps.isEmpty() || item.packageName in appsByPackage
+    is HomeCell.Folder -> true
+}
+
+/** The Remove target's wording: the app's name, or "folder" for a folder. */
+private fun dragLabel(key: HomeKey, appsByPackage: Map<String, LauncherApp>): String = when (key) {
+    is HomeKey.App -> appsByPackage[key.packageName]?.label ?: "app"
+    is HomeKey.Folder -> "folder"
 }

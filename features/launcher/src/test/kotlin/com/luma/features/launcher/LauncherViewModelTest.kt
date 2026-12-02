@@ -2,6 +2,7 @@ package com.luma.features.launcher
 
 import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.database.homelayout.HomeArea
+import com.luma.core.database.homelayout.HomeArrangement
 import GlassPreset
 import GlassTuning
 import RenderingProfile
@@ -78,13 +79,13 @@ class LauncherViewModelTest {
         val viewModel = LauncherViewModel(layouts, FakeSettingsRepository(), FakeCatalog(), FakeHomeRole(), TestDispatchers(dispatcher))
         advanceUntilIdle()
 
-        val next = listOf(item("a", HomeArea.DOCK, 0, 0), item("b", HomeArea.PAGE, 0, 0))
+        val next = HomeArrangement(listOf(item("a", HomeArea.DOCK, 0, 0), item("b", HomeArea.PAGE, 0, 0)))
         viewModel.replaceAll(next)
         advanceUntilIdle()
 
         assertEquals(1, layouts.writes)
         assertEquals(next, layouts.written.single())
-        assertEquals(next, viewModel.state.value.layout.items)
+        assertEquals(next.items, viewModel.state.value.layout.items)
     }
 
     @Test
@@ -126,7 +127,7 @@ private class FakeLayoutRepository : HomeLayoutRepository {
     private val flow = MutableStateFlow(HomeLayoutSnapshot())
     override val layout: Flow<HomeLayoutSnapshot> = flow
     var writes = 0
-    var written: List<List<HomeItem>> = emptyList()
+    var written: List<HomeArrangement> = emptyList()
 
     suspend fun emit(items: List<HomeItem>, initialised: Boolean = true) {
         flow.value = HomeLayoutSnapshot(items, initialised = initialised)
@@ -134,10 +135,10 @@ private class FakeLayoutRepository : HomeLayoutRepository {
 
     override suspend fun current(): HomeLayoutSnapshot = flow.first()
 
-    override suspend fun replaceAll(items: List<HomeItem>) {
+    override suspend fun replaceAll(arrangement: HomeArrangement) {
         writes++
-        written = written + items
-        flow.value = HomeLayoutSnapshot(items, initialised = true)
+        written = written + arrangement
+        flow.value = HomeLayoutSnapshot(arrangement.items, arrangement.folders, initialised = true)
     }
 
     override suspend fun ensureLayout(columns: Int, rows: Int) = Unit

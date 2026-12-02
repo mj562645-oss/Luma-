@@ -5,12 +5,13 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.luma.core.database.entity.HomeFolderEntity
 import com.luma.core.database.entity.HomeItemEntity
 import com.luma.core.database.entity.HomeLayoutEntity
 import com.luma.core.database.entity.WidgetConfigurationEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Home / launcher domain. Consumed by :features:launcher and :features:widgets (Phase 4). */
+/** Home / launcher domain: layouts, items (apps), folders and widget configurations. */
 @Dao
 interface HomeDao {
 
@@ -45,6 +46,15 @@ interface HomeDao {
 
     @Query("SELECT COUNT(*) FROM home_items WHERE layoutId = :layoutId")
     suspend fun countItems(layoutId: String): Int
+
+    @Query("SELECT * FROM home_folders WHERE layoutId = :layoutId ORDER BY sortOrder ASC")
+    fun observeFolders(layoutId: String): Flow<List<HomeFolderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFolders(folders: List<HomeFolderEntity>)
+
+    @Query("DELETE FROM home_folders WHERE layoutId = :layoutId")
+    suspend fun clearFolders(layoutId: String): Int
 
     @Query("SELECT * FROM widget_configurations ORDER BY updatedAt DESC")
     fun observeWidgetConfigurations(): Flow<List<WidgetConfigurationEntity>>

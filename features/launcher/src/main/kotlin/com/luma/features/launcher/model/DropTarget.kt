@@ -3,20 +3,27 @@ package com.luma.features.launcher.model
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
-/** Where a dragged home item would land. */
+/** Where a dragged home cell (an app or a folder) would land. */
 sealed interface DropTarget {
-    /** Slot [slot] (reading order) on page [page]. */
-    data class PageSlot(val page: Int, val slot: Int) : DropTarget
+    /**
+     * Slot [slot] (reading order) on page [page]. [zone] says where in the cell the
+     * pointer was: the outer quarters mean "insert here / after here" (reorder); the
+     * centre means "drop onto whatever occupies this cell" (make or join a folder).
+     */
+    data class PageSlot(val page: Int, val slot: Int, val zone: CellZone = CellZone.CENTER) : DropTarget
 
-    /** Dock position [index]; an over-full dock spills its last item onto page 0. */
+    /** Dock position [index]; an over-full dock spills its last item onto page 0. Folders never land here. */
     data class DockSlot(val index: Int) : DropTarget
 
-    /** The "Remove" target: the item leaves the home screen (stays in the drawer). */
+    /** The "Remove" target: the cell leaves the home screen (stays in the drawer). */
     data object Remove : DropTarget
 
     /** Dropped nowhere meaningful: nothing changes. */
     data object None : DropTarget
 }
+
+/** Thirds of a cell's width, by how the pointer's x falls in it (outer quarters are the edges). */
+enum class CellZone { START, CENTER, END }
 
 /**
  * The drop zones of the home screen in root (window) pixels, as measured while dragging.
@@ -34,6 +41,9 @@ data class DropZones(
  * Kept free of Compose modifiers so the slot arithmetic is a unit test.
  */
 object DropTargetResolver {
+
+    /** Share of a cell's width, at each side, that counts as "between cells" rather than "on the cell". */
+    private const val EDGE_FRACTION = 0.25f
 
     fun resolve(
         pointer: Offset,
@@ -54,9 +64,16 @@ object DropTargetResolver {
 
         zones.grid?.let { grid ->
             if (grid.contains(pointer) && grid.width > 0f && grid.height > 0f && columns > 0 && rows > 0) {
-                val column = ((pointer.x - grid.left) / grid.width * columns).toInt().coerceIn(0, columns - 1)
+                val columnPosition = (pointer.x - grid.left) / grid.width * columns
+                val column = columnPosition.toInt().coerceIn(0, columns - 1)
                 val row = ((pointer.y - grid.top) / grid.height * rows).toInt().coerceIn(0, rows - 1)
-                return DropTarget.PageSlot(page = page, slot = row * columns + column)
+                val inCell = columnPosition - column
+                val zone = when {
+                    inCell < EDGE_FRACTION -> CellZone.START
+                    inCell > 1f - EDGE_FRACTION -> CellZone.END
+                    else -> CellZone.CENTER
+                }
+                return DropTarget.PageSlot(page = page, slot = row * columns + column, zone = zone)
             }
         }
 

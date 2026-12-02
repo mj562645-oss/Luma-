@@ -1,5 +1,6 @@
 package com.luma.core.database.homelayout
 
+import com.luma.core.database.entity.HomeFolderEntity
 import com.luma.core.database.entity.HomeItemEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,5 +130,64 @@ class HomeLayoutMapperTest {
         // Items on their own already prove the layout exists.
         val items = listOf(HomeLayoutMapper.toEntity(HomeItem("a", HomeArea.PAGE, 0, 0), "default", 0))
         assertTrue(HomeLayoutMapper.toSnapshot(items).initialised)
+    }
+}
+
+class HomeFolderMappingTest {
+
+    @Test
+    fun `folders round trip with their members in order`() {
+        val original = listOf(
+            HomeFolder("f1", "Work", HomeArea.PAGE, page = 0, slot = 2, members = listOf("com.a", "com.b")),
+            HomeFolder("f2", null, HomeArea.PAGE, page = 1, slot = 0, members = listOf("com.c")),
+        )
+
+        val entities = original.mapIndexed { i, folder -> HomeLayoutMapper.toFolderEntity(folder, "default", i) }
+        val restored = HomeLayoutMapper.toSnapshot(emptyList(), hasDefaultLayout = true, folderEntities = entities)
+
+        assertEquals(original, restored.folders)
+        assertEquals("com.a,com.b", entities[0].memberPackages)
+        assertEquals(null, entities[1].title)
+        assertTrue(restored.initialised)
+        assertTrue(restored.isEmpty.not())
+    }
+
+    @Test
+    fun `folders count as cells and towards the page count`() {
+        val snapshot = HomeLayoutSnapshot(
+            items = listOf(HomeItem("a", HomeArea.PAGE, 0, 0), HomeItem("d", HomeArea.DOCK, 0, 0)),
+            folders = listOf(HomeFolder("f1", "Tools", HomeArea.PAGE, 0, 1, listOf("b", "c")), HomeFolder("f2", null, HomeArea.PAGE, 3, 0, listOf("e"))),
+        )
+
+        assertEquals(listOf("a", "F:f1"), snapshot.pageCells(0).map { if (it is HomeCell.App) it.item.packageName else "F:" + (it as HomeCell.Folder).folder.id })
+        assertEquals(HomeKey.Folder("f1"), snapshot.cellAt(0, 1)?.key)
+        assertEquals(null, snapshot.cellAt(0, 2))
+        assertEquals(4, snapshot.pageCount)
+        assertEquals(listOf("a", "b", "c", "d", "e"), snapshot.arrangement.packages.toList().sorted())
+        assertTrue(snapshot.arrangement.contains(HomeKey.Folder("f2")))
+        assertFalse(snapshot.arrangement.contains(HomeKey.App("b")))
+        assertTrue(snapshot.arrangement.folder("f1")!!.members == listOf("b", "c"))
+    }
+
+    @Test
+    fun `bad folder rows are ignored - blank ids, negative positions, no members`() {
+        val entities = listOf(
+            HomeFolderEntity(id = " ", layoutId = "default", title = null, memberPackages = "com.a", positionX = 0, positionY = 0, sortOrder = 0),
+            HomeFolderEntity(id = "neg", layoutId = "default", title = null, memberPackages = "com.a", positionX = 0, positionY = -1, sortOrder = 1),
+            HomeFolderEntity(id = "empty", layoutId = "default", title = null, memberPackages = " , ", positionX = 0, positionY = 0, sortOrder = 2),
+            HomeFolderEntity(id = "ok", layoutId = "default", title = "  ", memberPackages = "com.a", positionX = 1, positionY = 1, sortOrder = 3),
+        )
+
+        val snapshot = HomeLayoutMapper.toSnapshot(emptyList(), hasDefaultLayout = false, folderEntities = entities)
+
+        assertEquals(listOf("ok"), snapshot.folders.map { it.id })
+        assertEquals(null, snapshot.folders.single().label)
+    }
+
+    @Test
+    fun `member codec trims, drops blanks and never repeats a package`() {
+        assertEquals(listOf("com.a", "com.b"), HomeLayoutMapper.decodeMembers("com.a, com.b ,,com.a,com.b"))
+        assertEquals(emptyList<String>(), HomeLayoutMapper.decodeMembers(""))
+        assertEquals("com.a,com.b", HomeLayoutMapper.encodeMembers(listOf("com.a", "com.b")))
     }
 }

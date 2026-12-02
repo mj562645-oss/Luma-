@@ -9,7 +9,7 @@ import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.common.log.LumaLog
 import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.RenderingProfile
-import com.luma.core.database.homelayout.HomeItem
+import com.luma.core.database.homelayout.HomeArrangement
 import com.luma.core.database.homelayout.HomeLayoutRepository
 import com.luma.core.database.homelayout.HomeLayoutSnapshot
 import com.luma.core.preferences.LumaSettingsRepository
@@ -101,10 +101,10 @@ class LauncherViewModel(
         }
     }
 
-    /** Persists a whole new arrangement; the layout flow then re-emits and the screen redraws. */
-    fun replaceAll(items: List<HomeItem>) {
+    /** Persists a whole new arrangement (apps and folders); the layout flow then re-emits and the screen redraws. */
+    fun replaceAll(arrangement: HomeArrangement) {
         viewModelScope.launch {
-            runCatching { layoutRepository.replaceAll(items) }
+            runCatching { layoutRepository.replaceAll(arrangement) }
                 .onFailure { LumaLog.e(TAG, "Could not save the home layout", it) }
         }
     }
