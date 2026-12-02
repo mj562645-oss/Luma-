@@ -1,0 +1,227 @@
+package com.luma.features.widgets
+
+import com.luma.core.common.coroutines.DispatcherProvider
+import com.luma.core.database.widgets.WidgetConfiguration
+import com.luma.core.database.widgets.WidgetConfigurationRepository
+import com.luma.features.widgets.model.WidgetContent
+import com.luma.features.widgets.model.WidgetGeometry
+import com.luma.features.widgets.model.WidgetKind
+import com.luma.integrations.android.BatterySummary
+import com.luma.integrations.android.CalendarEvent
+import com.luma.integrations.android.CalendarReader
+import com.luma.integrations.media.MediaSessionController
+import com.luma.integrations.media.NowPlaying
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.ZoneId
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WidgetsViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before fun setUp() = kotlinx.coroutines.Dispatchers.setMain(dispatcher)
+
+    @After fun tearDown() = kotlinx.coroutines.resetMain()
+
+    @Test
+    fun `nothing is read until shown and reads stop when hidden`() = runTest(dispatcher) {
+        val batteryReads = AtomicInteger()
+        val calendarReads = AtomicInteger()
+        val viewModel = viewModel(
+            repository = FakeWidgetRepository(listOf(WidgetConfiguration("b", WidgetKind.BATTERY.name, 0, 2, 1, updatedAt = 1L))),
+            readBattery = { batteryReads.incrementAndGet(); BatterySummary(50, false, false) },
+            calendar = FakeCalendar(calendarReads),
+        )
+        advanceUntilIdle()
+        assertEquals("nothing is read while Home is not in front", 0, batteryReads.get())
+
+        viewModel.show()
+        advanceUntilIdle()
+        assertEquals(1, batteryReads.get())
+        assertTrue(viewModel.state.value.active)
+        assertEquals(50, (viewModel.state.value.content["b"] as WidgetContent.Battery).summary.level)
+
+        viewModel.hide()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.active)
+        val media = FakeMedia()
+        val withMedia = viewModel(media = media)
+        withMedia.show()
+        advanceUntilIdle()
+        assertEquals(1, media.listeners.get())
+        withMedia.hide()
+        assertEquals(0, media.listeners.get())
+    }
+
+    @Test
+    fun `calendar widget says when access is missing instead of inventing events`() = runTest(dispatcher) {
+        val denied = viewModel(calendarAccess = { false }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Secret")) })
+        denied.show()
+        advanceUntilIdle()
+        val content = denied.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar
+        assertFalse(content.accessGranted)
+        assertTrue(content.lines.isEmpty())
+
+        val granted = viewModel(calendarAccess = { true }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Standup")) })
+        granted.show()
+        advanceUntilIdle()
+        val lines = (granted.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar).lines
+        assertEquals("Standup", lines.single().title)
+    }
+
+    @Test
+    fun `adding respects the page's cells and removing frees them`() = runTest(dispatcher) {
+        val repository = FakeWidgetRepository()
+        val viewModel = WidgetsViewModel(
+            configurations = repository,
+            readBattery = { null },
+            calendar = FakeCalendar(AtomicInteger()),
+            calendarAccess = { false },
+            media = null,
+            is24Hour = { true },
+            dispatchers = TestDispatchers(dispatcher),
+            zone = { ZoneId.of("UTC") },
+            locale = { Locale.ENGLISH },
+            newId = { "w${repository.saved.size + 1}" },
+        )
+        advanceUntilIdle()
+
+        viewModel.add(WidgetKind.CLOCK, page = 0)
+        advanceUntilIdle()
+        viewModel.add(WidgetKind.BATTERY, page = 0)
+        advanceUntilIdle()
+        assertEquals(2, repository.saved.size)
+        assertNull(viewModel.state.value.notice)
+
+        viewModel.add(WidgetKind.CLOCK, page = 0) // 2 + 2 > 4 cells
+        advanceUntilIdle()
+        assertEquals(2, repository.saved.size)
+        assertNotNull(viewModel.state.value.notice)
+
+        viewModel.remove(repository.saved.first().id)
+        advanceUntilIdle()
+        assertEquals(1, repository.saved.size)
+        assertTrue(repository.deleted.contains("w1"))
+    }
+
+    @Test
+    fun `widening is refused when the page would overflow`() = runTest(dispatcher) {
+        val repository = FakeWidgetRepository(
+            listOf(
+                WidgetConfiguration("a", WidgetKind.CLOCK.name, 0, 2, 1, updatedAt = 1L),
+                WidgetConfiguration("b", WidgetKind.BATTERY.name, 0, 2, 1, updatedAt = 2L),
+            ),
+        )
+        val viewModel = viewModel(repository = repository)
+        advanceUntilIdle()
+
+        viewModel.resize("a") // 2 + 4 > 4
+        advanceUntilIdle()
+        assertEquals(2, repository.saved.first { it.id == "a" }.widthCells)
+        assertNotNull(viewModel.state.value.notice)
+
+        viewModel.remove("b")
+        advanceUntilIdle()
+        viewModel.consumeNotice()
+        viewModel.resize("a")
+        advanceUntilIdle()
+        assertEquals(4, repository.saved.first { it.id == "a" }.widthCells)
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
+    fun `the minute tick never spins and never waits more than a minute`() {
+        assertEquals(1L, WidgetsViewModel.millisUntilNextMinute(59_999L))
+        assertEquals(60_000L, WidgetsViewModel.millisUntilNextMinute(0L))
+        assertTrue(WidgetsViewModel.millisUntilNextMinute(123_456L) in 1L..60_000L)
+    }
+
+    private fun event(title: String) = CalendarEvent(1, title, 1_700_000_000_000L, 1_700_000_000_000L, false, null)
+
+    private fun viewModel(
+        repository: WidgetConfigurationRepository = FakeWidgetRepository(),
+        readBattery: () -> BatterySummary? = { BatterySummary(50, false, false) },
+        calendar: CalendarReader = FakeCalendar(AtomicInteger()),
+        calendarAccess: () -> Boolean = { true },
+        media: MediaSessionController? = null,
+    ) = WidgetsViewModel(
+        configurations = repository,
+        readBattery = readBattery,
+        calendar = calendar,
+        calendarAccess = calendarAccess,
+        media = media,
+        is24Hour = { true },
+        dispatchers = TestDispatchers(dispatcher),
+        zone = { ZoneId.of("UTC") },
+        locale = { Locale.ENGLISH },
+        newId = { "id" },
+    )
+}
+
+private class TestDispatchers(dispatcher: CoroutineDispatcher) : DispatcherProvider {
+    override val io = dispatcher
+    override val default = dispatcher
+    override val main = dispatcher
+}
+
+private class FakeWidgetRepository(initial: List<WidgetConfiguration> = emptyList()) : WidgetConfigurationRepository {
+    private val flow = MutableStateFlow(initial)
+    override val configurations: Flow<List<WidgetConfiguration>> = flow
+    val saved = ArrayList<WidgetConfiguration>(initial)
+    val deleted = ArrayList<String>()
+
+    override suspend fun upsert(configuration: WidgetConfiguration) {
+        saved.removeAll { it.id == configuration.id }
+        saved += configuration
+        flow.value = saved.toList()
+    }
+
+    override suspend fun delete(id: String): Int {
+        deleted += id
+        val before = saved.size
+        saved.removeAll { it.id == id }
+        flow.value = saved.toList()
+        return before - saved.size
+    }
+}
+
+private class FakeCalendar(
+    private val reads: AtomicInteger,
+    private val events: () -> List<CalendarEvent> = { emptyList() },
+) : CalendarReader {
+    override fun upcomingEvents(nowMillis: Long, horizonMillis: Long, max: Int): List<CalendarEvent> {
+        reads.incrementAndGet()
+        return events()
+    }
+}
+
+private class FakeMedia : MediaSessionController {
+    val listeners = AtomicInteger()
+    override val available: Boolean = true
+    override fun nowPlaying(): NowPlaying = NowPlaying("pkg", "Song", "Artist", null, true, null, null)
+    override fun toggle(): Boolean = true
+    override fun next(): Boolean = true
+    override fun previous(): Boolean = true
+    override fun addListener(listener: () -> Unit): () -> Unit {
+        listeners.incrementAndGet()
+        return { listeners.decrementAndGet() }
+    }
+}

@@ -65,6 +65,19 @@ object HomeLayoutOps {
         return model.toItems(dockCapacity = dockCount(items), pageCapacity = Int.MAX_VALUE)
     }
 
+    /**
+     * A smaller grid (a widget row taking the top of every page, or a rotation) spills
+     * each page's overflow onto the next page; nothing is ever hidden. A no-op when
+     * everything already fits.
+     */
+    fun fitPages(items: List<HomeItem>, pageCapacity: Int, dockCapacity: Int): List<HomeItem> {
+        if (pageCapacity <= 0) return items
+        val model = Model.of(items)
+        model.flow(fromPage = 0, pageCapacity = pageCapacity)
+        model.trimTrailingPages()
+        return model.toItems(dockCapacity, pageCapacity)
+    }
+
     /** A narrower device (or a smaller dock) pushes the extra dock items onto page 0. */
     fun fitDock(items: List<HomeItem>, dockCapacity: Int, pageCapacity: Int): List<HomeItem> {
         val model = Model.of(items)

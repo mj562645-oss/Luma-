@@ -108,6 +108,7 @@ class AndroidPermissionChecker(
         )
 
         PermissionId.CAMERA -> runtimePermission(Manifest.permission.CAMERA)
+        PermissionId.CALENDAR -> runtimePermission(Manifest.permission.READ_CALENDAR)
     }
 
     private fun hasNotificationPolicyAccess(): Boolean {

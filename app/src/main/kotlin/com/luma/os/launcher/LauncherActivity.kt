@@ -42,7 +42,9 @@ import com.luma.integrations.android.SystemIntents
 import com.luma.os.InAppSurface
 import com.luma.os.LumaGraph
 import com.luma.os.ui.ControlCenterHost
+import com.luma.os.ui.HomeWidgetStrip
 import com.luma.os.ui.NotificationsHost
+import com.luma.os.ui.WidgetsSheetHost
 import com.luma.os.ui.NoticeHost
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -91,6 +93,8 @@ class LauncherActivity : ComponentActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             var controlCenterVisible by remember { mutableStateOf(false) }
             var notificationsVisible by remember { mutableStateOf(false) }
+            var widgetsVisible by remember { mutableStateOf(false) }
+            var widgetsPage by remember { mutableStateOf(0) }
             val lifecycleOwner = LocalLifecycleOwner.current
             // Only the surface actually in front answers a sheet request.
             LaunchedEffect(lifecycleOwner) {
@@ -140,6 +144,11 @@ class LauncherActivity : ComponentActivity() {
                                 onOpenHomeSettings = ::openSystemHomeSettings,
                                 onOpenGestures = { graph.inAppRouter.open(SettingsDestination.GESTURES) },
                                 onGesture = ::onGesture,
+                                widgetStrip = { page -> HomeWidgetStrip(page = page) },
+                                onOpenWidgets = { page ->
+                                    widgetsPage = page
+                                    widgetsVisible = true
+                                },
                             )
                         }
                     }
@@ -147,6 +156,7 @@ class LauncherActivity : ComponentActivity() {
             }
             ControlCenterHost(visible = controlCenterVisible, onDismiss = { controlCenterVisible = false })
             NotificationsHost(visible = notificationsVisible, onDismiss = { notificationsVisible = false })
+            WidgetsSheetHost(visible = widgetsVisible, page = widgetsPage, onDismiss = { widgetsVisible = false })
             NoticeHost(text = notice, onConsume = { notice = null })
             }
         }

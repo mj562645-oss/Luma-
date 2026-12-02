@@ -50,6 +50,21 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
     <!--
+      Control Center (Phase 5.1), optional: Android requires the camera permission to switch
+      the flashlight LED on. Asked for only when the user taps the flashlight tile; Luma
+      never opens a camera preview. (Declared here since Phase 5.1 asked for it without
+      declaring it — Android auto-denies an undeclared runtime permission.)
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!--
+      Widgets (Phase 5.4), optional: lets the Calendar widget show upcoming event titles and
+      times. Asked for only when the user adds a Calendar widget; events are read on-device
+      while that widget is on the Home screen and are never sent anywhere.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!--
       Deliberately absent from this manifest: BIND_ACCESSIBILITY_SERVICE, RECORD_AUDIO,
       INTERNET, WAKE_LOCK and FOREGROUND_SERVICE. Luma OS requests a permission only when
       the feature that needs it is actually used, from the screen that needs it; none of

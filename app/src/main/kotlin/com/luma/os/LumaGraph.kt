@@ -18,6 +18,7 @@ import com.luma.core.glass.capabilities.GlassCapabilities
 import com.luma.core.glass.capabilities.GlassCapabilityResolver
 import com.luma.core.permissions.AndroidPermissionChecker
 import com.luma.core.permissions.PermissionChecker
+import com.luma.core.permissions.PermissionId
 import com.luma.core.preferences.DataStoreLumaSettingsRepository
 import com.luma.core.preferences.LumaSettingsRepository
 import com.luma.core.actions.ActionDispatcher
@@ -29,7 +30,12 @@ import com.luma.core.database.gestures.GestureBindingRepository
 import com.luma.core.database.gestures.RoomGestureBindingRepository
 import com.luma.core.database.notifications.NotificationPreferenceRepository
 import com.luma.core.database.notifications.RoomNotificationPreferenceRepository
+import com.luma.core.database.widgets.RoomWidgetConfigurationRepository
+import com.luma.core.database.widgets.WidgetConfigurationRepository
 import com.luma.features.notifications.NotificationsViewModel
+import com.luma.features.widgets.WidgetsViewModel
+import com.luma.integrations.android.AndroidCalendarReader
+import com.luma.integrations.android.CalendarReader
 import com.luma.features.keyboard.KeyboardSettingsSource
 import com.luma.features.keyboard.LumaKeyboardSettingsSource
 import java.io.File
@@ -41,6 +47,7 @@ import com.luma.features.gestures.GesturesViewModel
 import com.luma.features.launcher.LauncherViewModel
 import com.luma.integrations.android.AndroidActionDispatcher
 import com.luma.integrations.android.AndroidAppCatalog
+import com.luma.integrations.android.BatteryStatus
 import com.luma.integrations.android.AndroidAppCompatibilityScanner
 import com.luma.integrations.android.AndroidAppLauncher
 import com.luma.integrations.android.AndroidForegroundAppTracker
@@ -163,6 +170,14 @@ object LumaGraph {
     lateinit var keyboardSettings: LumaKeyboardSettingsSource
         private set
 
+    /** Phase 5.4. Which widgets sit on which Home page. */
+    lateinit var widgetConfigurations: WidgetConfigurationRepository
+        private set
+
+    /** Phase 5.4. The device calendar, for the Calendar widget (needs READ_CALENDAR). */
+    lateinit var calendar: CalendarReader
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -192,6 +207,8 @@ object LumaGraph {
             controlTiles = RoomControlTileRepository(database)
             gestureBindings = RoomGestureBindingRepository(database)
             notificationPreferences = RoomNotificationPreferenceRepository(database)
+            widgetConfigurations = RoomWidgetConfigurationRepository(database)
+            calendar = AndroidCalendarReader(appContext)
             keyboardSettings = LumaKeyboardSettingsSource(
                 settings,
                 File(appContext.filesDir, "keyboard/learned_words.txt"),
@@ -248,6 +265,16 @@ object LumaGraph {
         NotificationsViewModel.factory(notificationPreferences) { LumaNotificationListener.isAuthorised(appContext) }
 
     fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
+
+    fun widgetsViewModelFactory(): ViewModelProvider.Factory = WidgetsViewModel.factory(
+        configurations = widgetConfigurations,
+        readBattery = { BatteryStatus.read(appContext) },
+        calendar = calendar,
+        calendarAccess = { permissions.check(PermissionId.CALENDAR).isGranted },
+        media = media,
+        is24Hour = { android.text.format.DateFormat.is24HourFormat(appContext) },
+        dispatchers = dispatchers,
+    )
 
     private const val TAG = "LumaGraph"
 }

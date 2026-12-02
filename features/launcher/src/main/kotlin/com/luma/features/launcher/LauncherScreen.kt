@@ -3,6 +3,7 @@ package com.luma.features.launcher
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -83,6 +85,14 @@ fun LauncherScreen(
     onOpenGestures: () -> Unit,
     /** Free gestures the host binds to actions (Phase 5). Swipe up stays the drawer. */
     onGesture: (GestureKind) -> Unit,
+    /**
+     * Phase 5.4: the widgets for the page being shown, drawn above the app grid. The
+     * launcher does not know what a widget is — the host composes them — only how much
+     * height they take, which it subtracts from the grid so no app is ever hidden.
+     */
+    widgetStrip: (@Composable (page: Int) -> Unit)? = null,
+    /** Opens the widget picker for the page being shown; `null` hides the entry point. */
+    onOpenWidgets: ((page: Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -93,9 +103,12 @@ fun LauncherScreen(
         // Adaptive grid: wider screens get a fifth column; rows follow the height left
         // once the dock, the page dots, the page padding and the system bars have had
         // theirs (each row costs its cell plus the gap under it).
+        var stripHeight by remember { mutableStateOf(0.dp) }
         val columns = if (maxWidth >= 600.dp) 5 else 4
         val dockCapacity = if (screenWidthDp >= 380) HomeLayoutSnapshot.DOCK_CAPACITY else HomeLayoutSnapshot.DOCK_CAPACITY - 1
-        val rows = ((maxHeight - 136.dp) / (CELL_HEIGHT + GRID_GAP)).toInt().coerceIn(3, 8)
+        // The widget strip (when the host provides one and it has content) takes its
+        // measured height from the grid; the layout then reflows so nothing is hidden.
+        val rows = ((maxHeight - 136.dp - stripHeight) / (CELL_HEIGHT + GRID_GAP)).toInt().coerceIn(3, 8)
         val pageCapacity = columns * rows
         val cellWidth = (maxWidth - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP * (columns - 1)) / columns
 
@@ -156,6 +169,12 @@ fun LauncherScreen(
                 onLayoutChange(HomeLayoutOps.fitDock(layout.items, dockCapacity, pageCapacity))
             }
         }
+        LaunchedEffect(pageCapacity, dockCapacity, layout.items) {
+            // A smaller grid (widget strip added, rotation) spills overflow onto the next
+            // page instead of dropping the last row; a no-op once everything fits.
+            val fitted = HomeLayoutOps.fitPages(layout.items, pageCapacity, dockCapacity)
+            if (fitted != layout.items) onLayoutChange(fitted)
+        }
         LaunchedEffect(notice) {
             if (notice != null) {
                 delay(NOTICE_MILLIS)
@@ -164,6 +183,13 @@ fun LauncherScreen(
         }
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            widgetStrip?.let { strip ->
+                Box(
+                    Modifier.onSizeChanged { size -> stripHeight = with(density) { size.height.toDp() } },
+                ) {
+                    strip(pagerState.settledPage)
+                }
+            }
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -283,6 +309,7 @@ fun LauncherScreen(
             onOpenHomeSettings = onOpenHomeSettings,
             onResetRequest = { resetConfirm = true },
             onOpenGestures = onOpenGestures,
+            onOpenWidgets = onOpenWidgets?.let { open -> { open(pagerState.settledPage) } },
         )
 
         ResetDialog(

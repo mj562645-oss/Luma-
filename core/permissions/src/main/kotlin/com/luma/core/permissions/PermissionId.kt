@@ -103,6 +103,16 @@ enum class PermissionId(
             "the total-silence or off filter from your tap; it never edits your DND rules.",
     ),
 
+    /** Show upcoming calendar events in the Calendar widget (Phase 5.4). */
+    CALENDAR(
+        kind = PermissionKind.RUNTIME,
+        androidPermission = android.Manifest.permission.READ_CALENDAR,
+        settingsAction = null,
+        title = "Calendar",
+        rationale = "Lets Luma's Calendar widget show the titles and times of your upcoming " +
+            "events. Events are read only while a calendar widget is on your Home screen " +            "and never leave the device.",
+    ),
+
     /** Use the camera LED as a flashlight in the Control Center. */
     CAMERA(
         kind = PermissionKind.RUNTIME,

@@ -37,6 +37,8 @@ internal fun HomeSettingsSheet(
     onOpenHomeSettings: () -> Unit,
     onResetRequest: () -> Unit,
     onOpenGestures: () -> Unit,
+    /** Phase 5.4: open the widget picker; `null` on a host that provides no widgets. */
+    onOpenWidgets: (() -> Unit)? = null,
 ) {
     GlassBottomSheet(visible = visible, onDismissRequest = onDismiss) {
         GlassSectionHeader(title = "Wallpaper", modifier = Modifier.padding(horizontal = LumaSpacing.lg))
@@ -98,6 +100,15 @@ internal fun HomeSettingsSheet(
         }
         Spacer(Modifier.height(LumaSpacing.lg))
         GlassSectionHeader(title = "Layout", modifier = Modifier.padding(horizontal = LumaSpacing.lg))
+        if (onOpenWidgets != null) {
+            GlassButton(
+                onClick = onOpenWidgets,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LumaSpacing.lg),
+            ) {
+                Text(text = "Widgets on this page", style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.height(LumaSpacing.sm))
+        }
         GlassButton(
             onClick = onResetRequest,
             modifier = Modifier.fillMaxWidth().padding(horizontal = LumaSpacing.lg),

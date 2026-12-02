@@ -141,6 +141,21 @@ class HomeLayoutOpsTest {
     }
 
     @Test
+    fun `fit pages spills overflow to the next page when the grid shrinks, and is a no-op otherwise`() {
+        val fitted = HomeLayoutOps.fitPages(fixture(), pageCapacity = 1, dockCapacity = 5)
+        // a, b were on page 0; with one slot per page b moves to page 1 and c, d follow.
+        assertEquals(listOf("a"), fitted.filter { it.area == HomeArea.PAGE && it.page == 0 }.map { it.packageName })
+        assertEquals(listOf("b"), fitted.filter { it.area == HomeArea.PAGE && it.page == 1 }.map { it.packageName })
+        assertEquals(listOf("c"), fitted.filter { it.area == HomeArea.PAGE && it.page == 2 }.map { it.packageName })
+        assertEquals(listOf("x", "y"), fitted.filter { it.area == HomeArea.DOCK }.map { it.packageName })
+        assertTrue(fitted.filter { it.area == HomeArea.PAGE }.all { it.slot < 1 })
+
+        val untouched = HomeLayoutOps.fitPages(fixture(), pageCapacity = 4, dockCapacity = 5)
+        assertEquals(fixture(), untouched)
+        assertEquals(fixture(), HomeLayoutOps.fitPages(fixture(), pageCapacity = 0, dockCapacity = 5))
+    }
+
+    @Test
     fun `every result is a layout the first-run generator could have produced`() {
         // Invariant: pages ≤ capacity, dock ≤ dock capacity, slots contiguous from 0.
         fun assertValid(items: List<HomeItem>) {

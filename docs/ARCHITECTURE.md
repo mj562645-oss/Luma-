@@ -218,12 +218,17 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 | `features:ambient` | Clock formatting, minute tick, battery summary, background choice | `core:*`, `integrations:android` |
 | `features:notifications` | Grouping by app, per-app show-in-Luma, history, authorisation card | `core:*`, `integrations:notifications` |
 | `features:keyboard` | `InputMethodService` host, Compose key layouts, `KeyboardController` (pure), learned-word suggestions | `core:common`, `core:preferences` |
+| `features:widgets` | Clock / Calendar / Battery / Media widgets, per-page placement, `WidgetsViewModel` (reads only while Home is resumed) | `core:*`, `integrations:android`, `integrations:media` |
 
 | Integration module | Responsibility |
 | --- | --- |
 | `integrations:notifications` | `NotificationListenerService` + `NotificationFeed` (process-wide `StateFlow`, PendingIntents kept inside), snapshot mapping |
 | `integrations:media` | `MediaSessionController` over `MediaSessionManager`; visible only with notification access |
-| `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `AndroidActionDispatcher`, `GestureRouter` collaborators |
+| `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `CalendarReader` (`CalendarContract.Instances`, read-only, empty without READ_CALENDAR), `AndroidActionDispatcher`, `GestureRouter` collaborators |
+
+`features:launcher` exposes two slots the app fills — `widgetStrip(page)` (composed above the pager; its measured height is subtracted from the grid's row count, and `HomeLayoutOps.fitPages` reflows apps onto later pages so nothing is hidden) and `onOpenWidgets(page)` (long-press menu → picker). The launcher never depends on `features:widgets`.
+
+`core:database` gained `WidgetConfigurationRepository` over the existing `widget_configurations` table; the entity has no page column, so the Home page is stored in the options map under the reserved key `page`.
 
 Settings schema v5 added `ambient.*`; v6 added `keyboard.*` (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
 
