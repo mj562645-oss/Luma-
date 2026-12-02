@@ -8,6 +8,7 @@ import com.luma.core.common.log.AndroidLogSink
 import com.luma.core.common.log.LumaLog
 import com.luma.core.database.LumaDatabase
 import com.luma.core.database.LumaDatabaseProvider
+import com.luma.core.preferences.RenderingSchedule
 import com.luma.core.database.homelayout.HomeLayoutRepository
 import com.luma.core.database.homelayout.RoomHomeLayoutRepository
 import com.luma.core.glass.layer.ForegroundAppTracker
@@ -35,6 +36,10 @@ import com.luma.core.database.widgets.WidgetConfigurationRepository
 import com.luma.features.notifications.NotificationsViewModel
 import com.luma.features.widgets.WidgetsViewModel
 import com.luma.integrations.android.AndroidCalendarReader
+import com.luma.integrations.alarms.AndroidActionScheduler
+import com.luma.integrations.alarms.ExactAlarmAccess
+import com.luma.integrations.alarms.ScheduleCoordinator
+import com.luma.integrations.alarms.ScheduledActionReceiver
 import com.luma.integrations.android.CalendarReader
 import com.luma.features.keyboard.KeyboardSettingsSource
 import com.luma.features.keyboard.LumaKeyboardSettingsSource
@@ -62,6 +67,9 @@ import com.luma.integrations.overlay.UnsupportedAppDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Luma OS's composition root.
@@ -178,6 +186,20 @@ object LumaGraph {
     lateinit var calendar: CalendarReader
         private set
 
+    /** Phase 6. Whether Android lets Luma arm exact alarms right now. */
+    lateinit var exactAlarms: ExactAlarmAccess
+        private set
+
+    /** Phase 6. Luma's own one-shot timed actions (the scheduled rendering profile). */
+    lateinit var actionScheduler: AndroidActionScheduler
+        private set
+
+    lateinit var scheduleCoordinator: ScheduleCoordinator
+        private set
+
+    @Volatile
+    private var latestSchedule: RenderingSchedule = RenderingSchedule()
+
     @Volatile
     private var initialised = false
 
@@ -240,6 +262,20 @@ object LumaGraph {
             )
             glassLayer.start()
 
+            // Phase 6: timed actions. The handler is what a fired alarm runs; the
+            // coordinator re-arms whenever the stored schedule changes. No wake lock,
+            // no polling — two one-shot alarms at most, cancelled when the switch is off.
+            exactAlarms = ExactAlarmAccess(appContext)
+            actionScheduler = AndroidActionScheduler(appContext) { exactAlarms.capability() }
+            scheduleCoordinator = ScheduleCoordinator(actionScheduler)
+            ScheduledActionReceiver.install { action -> actionDispatcher.dispatch(action) }
+            applicationScope.launch {
+                settings.settings.map { it.schedule }.collect { schedule ->
+                    latestSchedule = schedule
+                    scheduleCoordinator.rearm(schedule)
+                }
+            }
+
             initialised = true
             LumaLog.i(
                 TAG,
@@ -265,6 +301,15 @@ object LumaGraph {
         NotificationsViewModel.factory(notificationPreferences) { LumaNotificationListener.isAuthorised(appContext) }
 
     fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
+
+    /**
+     * Re-arms the schedule from what was last read — call when Luma comes back to the
+     * front, because the user may have granted "Alarms & reminders" in system Settings
+     * since the alarms were set inexact.
+     */
+    fun refreshSchedules() {
+        if (initialised) scheduleCoordinator.rearm(latestSchedule)
+    }
 
     fun widgetsViewModelFactory(): ViewModelProvider.Factory = WidgetsViewModel.factory(
         configurations = widgetConfigurations,

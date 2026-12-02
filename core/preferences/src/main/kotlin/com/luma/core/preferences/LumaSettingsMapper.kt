@@ -70,6 +70,17 @@ object LumaSettingsMapper {
             showClipboardKey = preferences[LumaSettingsKeys.KEYBOARD_CLIPBOARD_KEY] ?: true,
         )
 
+        // v7: absent in older documents → disabled with default times and profiles.
+        val schedule = RenderingSchedule(
+            enabled = preferences[LumaSettingsKeys.SCHEDULE_ENABLED] ?: false,
+            dayStartMinutes = (preferences[LumaSettingsKeys.SCHEDULE_DAY_START] ?: RenderingSchedule().dayStartMinutes)
+                .coerceIn(0, RenderingSchedule.MINUTES_PER_DAY),
+            dayProfile = preferences[LumaSettingsKeys.SCHEDULE_DAY_PROFILE] ?: RenderingSchedule().dayProfile,
+            eveningStartMinutes = (preferences[LumaSettingsKeys.SCHEDULE_EVENING_START] ?: RenderingSchedule().eveningStartMinutes)
+                .coerceIn(0, RenderingSchedule.MINUTES_PER_DAY),
+            eveningProfile = preferences[LumaSettingsKeys.SCHEDULE_EVENING_PROFILE] ?: RenderingSchedule().eveningProfile,
+        )
+
         val storedVersion = preferences[LumaSettingsKeys.SCHEMA_VERSION]
             ?: LumaSettings.CURRENT_SCHEMA_VERSION
         val schemaVersion = storedVersion.coerceAtMost(LumaSettings.CURRENT_SCHEMA_VERSION)
@@ -95,6 +106,7 @@ object LumaSettingsMapper {
             ),
             ambient = AmbientSettings(background = ambientBackground, keepScreenOn = keepScreenOn),
             keyboard = keyboard,
+            schedule = schedule,
             onboarding = OnboardingState(
                 completed = preferences[LumaSettingsKeys.ONBOARDING_COMPLETED] ?: false,
                 completedVersion = preferences[LumaSettingsKeys.ONBOARDING_VERSION] ?: 0,
@@ -154,6 +166,12 @@ object LumaSettingsMapper {
         this[LumaSettingsKeys.KEYBOARD_SOUND] = settings.keyboard.soundOnKeyPress
         this[LumaSettingsKeys.KEYBOARD_LEARN_WORDS] = settings.keyboard.learnWords
         this[LumaSettingsKeys.KEYBOARD_CLIPBOARD_KEY] = settings.keyboard.showClipboardKey
+
+        this[LumaSettingsKeys.SCHEDULE_ENABLED] = settings.schedule.enabled
+        this[LumaSettingsKeys.SCHEDULE_DAY_START] = settings.schedule.dayStartMinutes
+        this[LumaSettingsKeys.SCHEDULE_DAY_PROFILE] = settings.schedule.dayProfile
+        this[LumaSettingsKeys.SCHEDULE_EVENING_START] = settings.schedule.eveningStartMinutes
+        this[LumaSettingsKeys.SCHEDULE_EVENING_PROFILE] = settings.schedule.eveningProfile
 
         this[LumaSettingsKeys.ONBOARDING_COMPLETED] = settings.onboarding.completed
         this[LumaSettingsKeys.ONBOARDING_VERSION] = settings.onboarding.completedVersion

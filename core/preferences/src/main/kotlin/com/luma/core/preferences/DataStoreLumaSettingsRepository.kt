@@ -108,6 +108,10 @@ class DataStoreLumaSettingsRepository(
         mutate { it.copy(keyboard = transform(it.keyboard)) }
     }
 
+    override suspend fun updateSchedule(transform: (RenderingSchedule) -> RenderingSchedule) {
+        mutate { it.copy(schedule = transform(it.schedule)) }
+    }
+
     override suspend fun setDynamicColor(enabled: Boolean) {
         updateAppearance { it.copy(dynamicColor = enabled) }
     }

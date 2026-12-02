@@ -47,6 +47,7 @@ import com.luma.features.onboarding.OnboardingScreen
 import com.luma.core.glass.layer.InstalledAppInfo
 import com.luma.integrations.android.SystemIntents
 import com.luma.os.BuildConfig
+import com.luma.core.common.log.LumaLog
 import com.luma.os.LumaGraph
 import com.luma.os.ModuleInventory
 import com.luma.os.assistant.AssistantConnection
@@ -135,6 +136,18 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
     }
 
     val assistant = remember { AssistantConnection(LumaGraph.appContext) }
+
+    // Whether exact alarms are allowed can only change in system Settings, so it is
+    // re-read whenever Luma comes back to the front rather than observed.
+    var exactAlarms by remember { mutableStateOf(LumaGraph.exactAlarms.capability()) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) exactAlarms = LumaGraph.exactAlarms.capability()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(assistant) {
         assistant.connect()
         onDispose { assistant.disconnect() }
@@ -241,6 +254,12 @@ private fun MainShell(
                     onTuningChange = { tuning -> scope.launch { repository.setTuning(tuning) } },
                     onPresetChange = { preset -> scope.launch { repository.setPreset(preset) } },
                     onOpenHome = { SystemIntents.launch(LumaGraph.appContext, SettingsDestination.LUMA_HOME) },
+                    schedule = settings?.schedule ?: com.luma.core.preferences.RenderingSchedule(),
+                    exactAlarms = exactAlarms,
+                    onScheduleChange = { next -> scope.launch { repository.updateSchedule { next } } },
+                    onRequestExactAlarms = {
+                        LumaGraph.exactAlarms.requestAccess().onFailure { LumaLog.w("LumaRoot", "Exact-alarm settings unavailable: ${it.message}") }
+                    },
                 )
 
                 Destination.APP_GLASS -> AppGlassScreen(

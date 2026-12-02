@@ -43,7 +43,7 @@ object ModuleInventory {
         implemented("features:home", 1, "Glass Playground and capability readout")
         implemented("features:customization", 1, "About and module inventory")
         implemented("integrations:android", 1, "OEM profiles, system intents, app compatibility scanner, foreground-app tracker, app catalog and launcher, HOME role, quick settings (SystemControls), action dispatcher, battery status")
-        implemented("core:database", 1, "Room database, 13 entities, DAOs, migration planner, home layout / control tiles / gesture bindings / notification preferences / widget configurations repositories")
+        implemented("core:database", 1, "Room database, 13 entities, DAOs, migration planner, home layout / control tiles / gesture bindings / notification preferences / widget configurations repositories, rendering schedule")
         implemented("core:glass-layer", 3, "Glass Layer contracts and policies: overlay visibility, material, polling, foreground reducer")
         implemented(AppGlassModule)
         implemented(OverlayIntegrationModule)
@@ -59,7 +59,7 @@ object ModuleInventory {
         implemented(WidgetsModule)
         implemented(NotificationIntegrationModule)
         implemented(MediaIntegrationModule)
-        scaffold(AlarmIntegrationModule)
+        implemented(AlarmIntegrationModule)
         scaffold(OemIntegrationModule)
         scaffold(SystemUiIntegrationModule)
     }

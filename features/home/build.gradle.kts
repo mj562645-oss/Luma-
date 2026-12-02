@@ -49,4 +49,5 @@ dependencies {
     implementation(project(":core:glass-capabilities"))
     implementation(project(":core:device"))
     implementation(project(":core:preferences"))
+    implementation(project(":integrations:alarms"))
 }

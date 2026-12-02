@@ -224,13 +224,16 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 | --- | --- |
 | `integrations:notifications` | `NotificationListenerService` + `NotificationFeed` (process-wide `StateFlow`, PendingIntents kept inside), snapshot mapping |
 | `integrations:media` | `MediaSessionController` over `MediaSessionManager`; visible only with notification access |
+| `integrations:alarms` | `AlarmClockIntents` (alarm/timer/show → clock app), `ExactAlarmAccess` + pure `ExactAlarmPolicy`, `AndroidActionScheduler` → non-exported `ScheduledActionReceiver` → `ScheduledActionHandler` (installed by the app with the `ActionDispatcher`), `RenderingSchedulePlanner` (pure), `ScheduleCoordinator` |
 | `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `CalendarReader` (`CalendarContract.Instances`, read-only, empty without READ_CALENDAR), `AndroidActionDispatcher`, `GestureRouter` collaborators |
 
 `features:launcher` exposes two slots the app fills — `widgetStrip(page)` (composed above the pager; its measured height is subtracted from the grid's row count, and `HomeLayoutOps.fitPages` reflows apps onto later pages so nothing is hidden) and `onOpenWidgets(page)` (long-press menu → picker). The launcher never depends on `features:widgets`.
 
 `core:database` gained `WidgetConfigurationRepository` over the existing `widget_configurations` table; the entity has no page column, so the Home page is stored in the options map under the reserved key `page`.
 
-Settings schema v5 added `ambient.*`; v6 added `keyboard.*` (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
+Timed actions (`integrations:alarms`, Phase 6): only the closed `ScheduledAction` set (`SetRenderingProfile`, `OpenSettings`) can be armed; it is encoded to intent primitives by `ScheduledActionCodec`, fired by a non-exported receiver, and dispatched through the same `ActionDispatcher`/`ActionPolicy` as a tap. `ScheduleCoordinator` re-arms from the settings flow (and the app calls `LumaGraph.refreshSchedules()` on resume, after a possible "Alarms & reminders" grant). No boot receiver: the schedule is re-armed whenever the process starts.
+
+Settings schema v5 added `ambient.*`; v6 added `keyboard.*`; v7 added `schedule.*` (rendering schedule, off by default) (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
 
 The IME composes into a window with no Activity. Like the overlay in Phase 3 it installs its own `LifecycleOwner`/`SavedStateRegistryOwner` (`KeyboardHost`), and it reads settings through a `KeyboardSettingsSource` that the app's composition root installs at startup (`LumaGraph`); the DataStore file is process-wide, so app and IME see the same document.
 

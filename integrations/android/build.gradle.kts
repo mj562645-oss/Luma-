@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:device"))
     implementation(project(":core:permissions"))
+    implementation(project(":integrations:alarms"))
     // The scanner's public signature exposes InstalledAppInfo, so consumers need it too.
     api(project(":core:glass-layer"))
     implementation(libs.androidx.core.ktx)

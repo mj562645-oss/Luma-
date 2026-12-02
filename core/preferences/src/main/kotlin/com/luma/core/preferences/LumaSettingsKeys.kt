@@ -54,6 +54,13 @@ internal object LumaSettingsKeys {
     val KEYBOARD_LEARN_WORDS: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_learn_words")
     val KEYBOARD_CLIPBOARD_KEY: Preferences.Key<Boolean> = booleanPreferencesKey("keyboard_clipboard_key")
 
+    /** Phase 6. Scheduled rendering profile; missing keys read as [RenderingSchedule] defaults (off). */
+    val SCHEDULE_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("schedule_enabled")
+    val SCHEDULE_DAY_START: Preferences.Key<Int> = intPreferencesKey("schedule_day_start")
+    val SCHEDULE_DAY_PROFILE: Preferences.Key<String> = stringPreferencesKey("schedule_day_profile")
+    val SCHEDULE_EVENING_START: Preferences.Key<Int> = intPreferencesKey("schedule_evening_start")
+    val SCHEDULE_EVENING_PROFILE: Preferences.Key<String> = stringPreferencesKey("schedule_evening_profile")
+
     val ONBOARDING_COMPLETED: Preferences.Key<Boolean> = booleanPreferencesKey("onboarding_completed")
     val ONBOARDING_VERSION: Preferences.Key<Int> = intPreferencesKey("onboarding_version")
 

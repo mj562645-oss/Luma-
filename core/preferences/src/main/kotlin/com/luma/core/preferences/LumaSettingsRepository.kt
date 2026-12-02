@@ -59,5 +59,8 @@ interface LumaSettingsRepository {
     /** Phase 5. */
     suspend fun updateKeyboard(transform: (KeyboardSettings) -> KeyboardSettings)
 
+    /** Phase 6. */
+    suspend fun updateSchedule(transform: (RenderingSchedule) -> RenderingSchedule)
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 }

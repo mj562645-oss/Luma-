@@ -73,6 +73,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LumaGraph.inAppRouter.surface.value = InAppSurface.MAIN
+        // The user may have granted "Alarms & reminders" while away; re-arm so the
+        // scheduled profile switch becomes exact (or stays approximate, honestly).
+        LumaGraph.refreshSchedules()
     }
 
     override fun onPause() {

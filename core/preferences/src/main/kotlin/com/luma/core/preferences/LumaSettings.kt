@@ -110,6 +110,30 @@ data class KeyboardSettings(
     }
 }
 
+/**
+ * Phase 6. Switch the rendering profile automatically at two times of day — e.g. LITE
+ * glass overnight, BALANCED by day. Times are minutes after midnight in the device's
+ * local zone; the switch is delivered by Android's alarm manager, so on Android 12+
+ * without the "Alarms & reminders" grant it may be a few minutes late (the settings
+ * screen says which). Off by default.
+ */
+data class RenderingSchedule(
+    val enabled: Boolean = false,
+    val dayStartMinutes: Int = 7 * 60,
+    val dayProfile: String = "BALANCED",
+    val eveningStartMinutes: Int = 22 * 60,
+    val eveningProfile: String = "LITE",
+) {
+    init {
+        require(dayStartMinutes in 0..MINUTES_PER_DAY) { "dayStartMinutes out of range" }
+        require(eveningStartMinutes in 0..MINUTES_PER_DAY) { "eveningStartMinutes out of range" }
+    }
+
+    companion object {
+        const val MINUTES_PER_DAY = 24 * 60
+    }
+}
+
 /** First-run state. */
 data class OnboardingState(
     val completed: Boolean = false,
@@ -124,6 +148,7 @@ data class LumaSettings(
     val appearance: AppearanceSettings = AppearanceSettings(),
     val ambient: AmbientSettings = AmbientSettings(),
     val keyboard: KeyboardSettings = KeyboardSettings(),
+    val schedule: RenderingSchedule = RenderingSchedule(),
     val onboarding: OnboardingState = OnboardingState(),
 ) {
     companion object {
@@ -138,8 +163,9 @@ data class LumaSettings(
          *    document reads as PLAIN / off).
          *  - 6: adds the `keyboard.*` block (additive; a v5 document reads as defaults,
          *    learning off).
+         *  - 7: adds the `schedule.*` block (additive; a v6 document reads as disabled).
          */
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 7
         /** Bumped when the onboarding copy changes enough to re-show it. */
         const val ONBOARDING_VERSION = 1
     }

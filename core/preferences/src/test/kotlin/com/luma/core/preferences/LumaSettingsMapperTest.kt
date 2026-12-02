@@ -331,4 +331,31 @@ class LumaSettingsMapperTest {
             putAll(LumaSettingsMapper.toPreferences(LumaSettings()))
             keys.forEach { remove(it) }
         }
+
+    @Test
+    fun `a v6 document reads the schedule as disabled and v7 round-trips it`() {
+        val v6 = documentWithout(
+            LumaSettingsKeys.SCHEDULE_ENABLED,
+            LumaSettingsKeys.SCHEDULE_DAY_START,
+            LumaSettingsKeys.SCHEDULE_EVENING_PROFILE,
+        )
+        val read = LumaSettingsMapper.fromPreferences(v6)
+        assertEquals(RenderingSchedule(), read.schedule)
+        org.junit.Assert.assertFalse("scheduling must be opt-in", read.schedule.enabled)
+
+        val on = LumaSettings(
+            schedule = RenderingSchedule(enabled = true, dayStartMinutes = 6 * 60 + 30, dayProfile = "ULTRA", eveningStartMinutes = 21 * 60, eveningProfile = "LITE"),
+        )
+        val restored = LumaSettingsMapper.fromPreferences(LumaSettingsMapper.toPreferences(on))
+        assertEquals(on.schedule, restored.schedule)
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
+
+        val clamped = LumaSettingsMapper.fromPreferences(
+            mutablePreferencesOf<Nothing, Any>().apply {
+                putAll(LumaSettingsMapper.toPreferences(LumaSettings()))
+                this[LumaSettingsKeys.SCHEDULE_DAY_START] = 99_999
+            },
+        )
+        assertEquals(RenderingSchedule.MINUTES_PER_DAY, clamped.schedule.dayStartMinutes)
+    }
 }

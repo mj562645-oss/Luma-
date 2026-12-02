@@ -65,6 +65,14 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!--
+      Alarms (Phase 6), normal permission, no prompt: lets Luma hand an alarm or a timer to
+      the device's clock app through the public AlarmClock contract. The clock app shows its
+      own confirmation; Luma never creates one unseen. (The CreateAlarm action has used this
+      contract since Phase 1 without declaring the permission, which Android rejects.)
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
       Deliberately absent from this manifest: BIND_ACCESSIBILITY_SERVICE, RECORD_AUDIO,
       INTERNET, WAKE_LOCK and FOREGROUND_SERVICE. Luma OS requests a permission only when
       the feature that needs it is actually used, from the screen that needs it; none of

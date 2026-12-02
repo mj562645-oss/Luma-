@@ -61,6 +61,8 @@ import com.luma.core.glass.capabilities.GlassTuning
 import com.luma.core.glass.capabilities.GlassTokens
 import com.luma.core.glass.capabilities.RenderingProfile
 import com.luma.core.glass.capabilities.RenderingProfileRecommender
+import com.luma.core.preferences.RenderingSchedule
+import com.luma.integrations.alarms.ExactAlarmCapability
 import kotlinx.coroutines.delay
 
 private const val NOTICE_MILLIS = 5_000L
@@ -88,6 +90,11 @@ fun HomeScreen(
     onTuningChange: (GlassTuning) -> Unit,
     onPresetChange: (GlassPreset) -> Unit,
     onOpenHome: () -> Unit,
+    /** Phase 6: the time-of-day profile switch; `null` hides the card on a host without it. */
+    schedule: RenderingSchedule? = null,
+    exactAlarms: ExactAlarmCapability = ExactAlarmCapability.INEXACT_ONLY,
+    onScheduleChange: ((RenderingSchedule) -> Unit)? = null,
+    onRequestExactAlarms: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -166,6 +173,17 @@ fun HomeScreen(
                 text = RenderingProfileRecommender.explain(capabilities, selectedProfile),
                 style = MaterialTheme.typography.bodySmall,
                 color = material.mutedContentColor,
+            )
+        }
+
+        if (schedule != null && onScheduleChange != null) {
+            Spacer(Modifier.height(LumaSpacing.lg))
+            ProfileScheduleCard(
+                schedule = schedule,
+                exactAlarms = exactAlarms,
+                capabilities = capabilities,
+                onChange = onScheduleChange,
+                onRequestExactAlarms = onRequestExactAlarms,
             )
         }
 

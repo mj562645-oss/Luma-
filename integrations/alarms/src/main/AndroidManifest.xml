@@ -1,3 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- com.luma.integrations.alarms -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Receives Luma's own one-shot wake-ups (the scheduled rendering profile). Not exported,
+      immutable PendingIntent: nothing but Luma's scheduler can fire it. There is no
+      boot receiver and no RECEIVE_BOOT_COMPLETED — the schedule is re-armed whenever Luma's
+      process starts, which (as the Home app) is when the screen first turns on after a reboot.
+      No exact-alarm permission is requested in the manifest either: exact alarms are used only
+      if the user has granted "Alarms & reminders" in system settings, otherwise inexact.
+    -->
+    <application>
+        <receiver
+            android:name="com.luma.integrations.alarms.ScheduledActionReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

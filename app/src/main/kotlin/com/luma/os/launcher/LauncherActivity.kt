@@ -165,6 +165,9 @@ class LauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LumaGraph.inAppRouter.surface.value = InAppSurface.LAUNCHER
+        // The user may have granted "Alarms & reminders" while away; re-arm so the
+        // scheduled profile switch becomes exact (or stays approximate, honestly).
+        LumaGraph.refreshSchedules()
         // Coming home is when installs, uninstalls and a freshly granted HOME role show up.
         viewModel.refreshApps()
         viewModel.refreshHomeRole()

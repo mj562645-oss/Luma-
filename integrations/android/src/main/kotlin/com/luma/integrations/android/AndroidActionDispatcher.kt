@@ -3,14 +3,14 @@ package com.luma.integrations.android
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.AlarmClock
 import com.luma.core.actions.ActionPolicy
 import com.luma.core.actions.ActionResult
 import com.luma.core.actions.ActionDispatcher
 import com.luma.core.actions.LumaAction
 import com.luma.core.actions.SettingsDestination
-import com.luma.core.common.log.LumaLog
 import com.luma.core.common.result.AppResult
+import com.luma.integrations.alarms.AlarmClockIntents
+import com.luma.integrations.alarms.AlarmRequest
 
 /**
  * The one place a [LumaAction] becomes something real. Every path goes through
@@ -75,25 +75,22 @@ class AndroidActionDispatcher(
         is ControlOutcome.Unavailable -> ActionResult.Failed(outcome.reason)
     }
 
-    private fun setAlarm(action: LumaAction.CreateAlarm): ActionResult {
-        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-            putExtra(AlarmClock.EXTRA_HOUR, action.hour)
-            putExtra(AlarmClock.EXTRA_MINUTES, action.minute)
-            action.label?.let { putExtra(AlarmClock.EXTRA_LABEL, it) }
-            if (action.days.isNotEmpty()) {
-                // AlarmClock uses Calendar day constants (SUNDAY = 1 … SATURDAY = 7).
-                putExtra(AlarmClock.EXTRA_DAYS, ArrayList(action.days.map { day -> day + 1 }))
-            }
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return runCatching {
-            appContext.startActivity(intent)
-            ActionResult.Success()
-        }.getOrElse { error ->
-            LumaLog.w(TAG, "No alarm app accepted the request: ${error.message}")
-            ActionResult.Failed("No alarm app on this device")
-        }
-    }
+    /**
+     * Through the public `AlarmClock` contract, owned by `:integrations:alarms` (Phase 6):
+     * the device's clock app creates the alarm on its own confirmation screen. The
+     * contract's days are `Calendar` constants (SUNDAY = 1 … SATURDAY = 7); Luma's action
+     * uses 0-based days of the week starting Sunday, so they are shifted by one.
+     */
+    private fun setAlarm(action: LumaAction.CreateAlarm): ActionResult =
+        AlarmClockIntents.setAlarm(
+            appContext,
+            AlarmRequest(
+                hour = action.hour,
+                minute = action.minute,
+                label = action.label,
+                days = action.days.map { it + 1 }.toSet(),
+            ),
+        ).toActionResult("Couldn't set the alarm")
 
     private companion object {
         const val TAG = "ActionDispatcher"
