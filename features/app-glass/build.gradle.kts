@@ -47,4 +47,5 @@ dependencies {
     implementation(project(":core:permissions"))
     // The settings preview renders the same floating-controls composable the overlay hosts.
     implementation(project(":integrations:overlay"))
+    implementation(project(":integrations:oem"))
 }

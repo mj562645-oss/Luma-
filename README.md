@@ -23,9 +23,12 @@ over a versioned, allowlisted IPC contract.
 
 ## Status: what is actually built
 
-Phases 1 (Foundation), 2 (Visual System), 3 (Glass Layer) and 4 (Launcher) are
-implemented. Later phases are **scaffolded, not faked**: the Gradle wiring, namespace
-and self-describing module descriptor exist, and nothing pretends to work.
+Phases 1 (Foundation), 2 (Visual System), 3 (Glass Layer), 4 (Launcher), 5 (Control
+Center / Gestures / Ambient, Notifications / Media, Keyboard, Widgets), 6 (Alarms and the
+scheduled profile, Luma Assistant) and 7 (OEM registry, SystemUI boundary) are
+implemented. Nothing is **faked**: where the platform forbids something, the status table
+says so, and the one module that cannot ship in an ordinary APK (`integrations:system-ui`)
+is kept off its classpath rather than stubbed.
 
 > **Verification status:** nothing in this repository has been compiled yet — the
 > environment the code was written in has no JDK and cannot reach Gradle's repositories,
@@ -80,7 +83,9 @@ and self-describing module descriptor exist, and nothing pretends to work.
 | **Phase 6.2** — Luma Assistant APK: typed commands parsed on-device by a small deterministic grammar (`flashlight off`, `alarm 7:30 pm gym`, `open display settings`, `call 0777…`, `open WhatsApp`, `help`) into allowlisted actions it performs from its own process (torch via CameraManager with Camera permission requested in its own screen; alarms via the AlarmClock contract; system settings screens; dialer with confirmation; app launch by label) — never guessing, refusing what it cannot do; Luma OS side: `AssistantConnection.execute`, `AssistantQuery` through the dispatcher, an "Ask Luma Assistant" card with a confirmation dialog for sensitive replies; bound only while a Luma screen is in front | ✅ Implemented — needs the assistant APK installed and signed to pair |
 | Hosting other apps' widgets (`AppWidgetHost` + system bind confirmation) | ⬜ Not yet — not shown as available |
 | Launcher folders | ⬜ Not yet |
-| Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Scaffolded (Phase 7) — needs a privileged position; kept out of the ordinary APK |
+| **Phase 7.1** — OEM registry (`integrations:oem`): per-manufacturer limitation registry (Samsung, Xiaomi, Huawei, Oppo, Vivo; OnePlus battery; stock Android claims nothing) with hand-written fix paths and vendor screens resolved at runtime — the app's own system page is always the fallback. Shown under App Glass → "On this device"; Luma never flips a vendor switch itself | ✅ Implemented |
+| **Phase 7.2** — SystemUI boundary (`integrations:system-ui`): the contract a *privileged* build would implement (`SystemUiHooks`, four named surfaces) and an implementation that answers "unavailable" to everything. **Not** on the ordinary APK's classpath (no `:app` dependency) — enforced by the build. See `docs/SYSTEMUI_CONTRACT.md` | ✅ Boundary implemented — no SystemUI change is possible or claimed in this APK |
+| Privileged SystemUI integration (blurring *other apps'* windows, SystemUI hooks) | ⬜ Needs a platform-signed or privileged-app build; the boundary exists (7.2), the integration does not. Never claimed as available |
 | Restyling a third-party app's own UI | — | Not possible without that app integrating the Luma SDK; never claimed. See `docs/GLASS_LAYER.md` |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layering rules,
@@ -192,6 +197,10 @@ Phase 5 is being delivered in sub-phases, one feature set at a time; each is com
 
 **5.2 — Notifications and media.** A real `NotificationListenerService`, bound by Android only after the user grants notification access, feeds a glass list grouped by app. Each app can be hidden in Luma without touching the system shade; items Luma saw dismissed go into a bounded, clearable, on-device history. Opening uses the notification's own `PendingIntent`, dismissing uses the listener API, and Luma says plainly that it cannot reply or change another app's sounds. The same grant lets `MediaSessionManager` show now-playing and transport in the Control Center and serve `MediaCommand` gestures.
 
+**7.1 — OEM limitations.** Every vendor's Android kills background work differently, and Luma now says which ones do it on *your* device instead of failing silently. `integrations:oem` holds a registry keyed by `Build.MANUFACTURER`: Samsung (sleeping apps), Xiaomi (autostart + "show pop-up windows while running in the background"), Huawei (app launch management + the EMUI blur note), Oppo and Vivo (background start-up), OnePlus (battery optimisation only). Each entry names what happens, what it affects in Luma, the hand-written path through the vendor's UI, and one or more **component targets** — because these screens are renamed between OS versions, every target is resolved through `PackageManager` before it is offered, and the app's own system details page (`ACTION_APPLICATION_DETAILS_SETTINGS`) is always the last fallback. The card appears under App Glass → "On this device" only when there is something to say; stock Android and Pixel show nothing. Luma opens the vendor's screen and lets you flip the switch — it never claims to have changed a vendor setting it cannot reach.
+
+**7.2 — SystemUI, honestly.** The one thing Luma cannot do as an ordinary APK is change what `com.android.systemui` draws: the notification shade, the status and navigation bar scrims, the Recents backdrop. No permission a user can grant reaches them; it takes the ROM's platform key or a privileged-app slot. So Phase 7.2 ships the *boundary*, not a fake: `integrations:system-ui` defines `SystemUiHooks` (available / capabilities / material refresh), names the four surfaces in an enum so docs and code cannot drift, and provides `UnavailableSystemUiHooks` — the only implementation, unit-tested to stay `available = false`. The module compiles and tests on its own but **is not a dependency of `:app`**, so nothing in the shipped APK can even name a SystemUI capability. What a privileged variant would need (separate build, versioned IPC like `assistant:contract`, no new assumptions in the ordinary APK) is written down in `docs/SYSTEMUI_CONTRACT.md`. Until then the status table says "not available", and that is the truth.
+
 **6.2 — Luma Assistant.** The separate assistant APK now does things: a small, deterministic on-device grammar turns a typed line into one of the contract's allowlisted actions, and the assistant performs it from its own process — flashlight (torch; it asks for Camera in its own screen because Android requires it for the LED), alarm (handed to the clock app, which confirms), a system settings screen, a call (the OS side asks you first; only your confirmation re-sends the request), or an app by name (resolved against installed launchable apps; ambiguous names are refused, not guessed). Anything else is refused with what it *can* do. There is no model, no network and no microphone: the assistant has no `INTERNET` or `RECORD_AUDIO` permission at all. On the OS side, the Playground gets an "Ask Luma Assistant" card that says plainly when the APK is missing or unpaired, and `AssistantQuery` gestures go through the same dispatcher as everything else. The binder exists only while a Luma screen is in front.
 
 **6.1 — Alarms and the scheduled profile.** Luma has no alarm engine and says so: "set an alarm" hands the request to the device's clock app through the public `AlarmClock` contract, and the clock app confirms on its own screen (Luma never sets `SKIP_UI`). For its own timed needs Luma arms one-shot alarms through `AlarmManager`: exact while the user has granted "Alarms & reminders" (Android 12+), otherwise inexact — and the settings card says which applies and links to the grant. The first consumer is "Switch automatically": LITE glass from the evening, BALANCED from the morning, two alarms at most, cancelled when the switch is off, re-armed whenever Luma next runs after a restart. Only a rendering-profile switch or an in-app settings screen may be scheduled — nothing that dials, spends or opens another app unattended.
@@ -247,8 +256,8 @@ LumaOS/
 │   ├── glass-renderer/     # RenderEffect backdrop-blur renderer
 │   ├── theme/              # Material 3 theme
 │   └── actions/            # Allowlisted action model + confirmation policy
-├── features/               # onboarding, home, customization, app-glass, launcher (implemented) + 6 scaffolded
-├── integrations/           # android, overlay (implemented) + 5 scaffolded
+├── features/               # onboarding, home, customization, app-glass, launcher, control-center, gestures, ambient, notifications, keyboard, widgets (all implemented)
+├── integrations/           # android, overlay, media, notifications, alarms, oem (implemented); system-ui = isolated privileged boundary, not on the APK's classpath
 ├── assistant/contract/     # Versioned IPC contract, validator, codec
 ├── LumaAssistant/          # Separate assistant APK
 ├── build-logic/            # Reserved for convention plugins (see its README)

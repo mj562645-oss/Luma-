@@ -15,7 +15,6 @@ import com.luma.integrations.media.MediaIntegrationModule
 import com.luma.integrations.notifications.NotificationIntegrationModule
 import com.luma.integrations.overlay.OverlayIntegrationModule
 import com.luma.integrations.oem.OemIntegrationModule
-import com.luma.integrations.systemui.SystemUiIntegrationModule
 
 /**
  * The module inventory shown in About.
@@ -42,7 +41,7 @@ object ModuleInventory {
         implemented("features:onboarding", 1, "First-run flow")
         implemented("features:home", 1, "Glass Playground and capability readout")
         implemented("features:customization", 1, "About and module inventory")
-        implemented("integrations:android", 1, "OEM profiles, system intents, app compatibility scanner, foreground-app tracker, app catalog and launcher, HOME role, quick settings (SystemControls), action dispatcher, battery status")
+        implemented("integrations:android", 1, "System intents, app compatibility scanner, foreground-app tracker, app catalog and launcher, HOME role, quick settings (SystemControls), action dispatcher, battery status")
         implemented("core:database", 1, "Room database, 13 entities, DAOs, migration planner, home layout / control tiles / gesture bindings / notification preferences / widget configurations repositories, rendering schedule")
         implemented("core:glass-layer", 3, "Glass Layer contracts and policies: overlay visibility, material, polling, foreground reducer")
         implemented(AppGlassModule)
@@ -60,8 +59,18 @@ object ModuleInventory {
         implemented(NotificationIntegrationModule)
         implemented(MediaIntegrationModule)
         implemented(AlarmIntegrationModule)
-        scaffold(OemIntegrationModule)
-        scaffold(SystemUiIntegrationModule)
+        implemented(OemIntegrationModule)
+        isolated(
+            "integrations:system-ui",
+            7,
+            "Privileged boundary only (SystemUiHooks); compiled and tested on its own, never on this APK's classpath",
+            "Isolated · Phase 7",
+        )
+    }
+
+    /** A module that exists for a privileged variant: built, but unreachable from the ordinary APK. */
+    private fun MutableList<ModuleInfo>.isolated(name: String, phase: Int, responsibility: String, status: String) {
+        add(ModuleInfo(name = name, phase = phase, implemented = false, responsibilities = listOf(responsibility), status = status))
     }
 
     private fun MutableList<ModuleInfo>.implemented(name: String, phase: Int, responsibility: String) {

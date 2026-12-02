@@ -29,6 +29,8 @@ data class ModuleInfo(
     val phase: Int,
     val implemented: Boolean,
     val responsibilities: List<String>,
+    /** Replaces the default "Phase N" / "Scaffolded · Phase N" label when a module is neither (e.g. an isolated boundary). */
+    val status: String? = null,
 )
 
 /**
@@ -126,7 +128,7 @@ private fun ModuleRow(module: ModuleInfo) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (module.implemented) "Phase ${module.phase}" else "Scaffolded · Phase ${module.phase}",
+                text = module.status ?: if (module.implemented) "Phase ${module.phase}" else "Scaffolded · Phase ${module.phase}",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (module.implemented) material.accentColor else material.mutedContentColor,
                 maxLines = 1,

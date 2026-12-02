@@ -88,7 +88,8 @@ dependencies {
     implementation(project(":integrations:media"))
     implementation(project(":integrations:alarms"))
     implementation(project(":integrations:oem"))
-    implementation(project(":integrations:system-ui"))
+    // Deliberately NOT a dependency: :integrations:system-ui is the privileged boundary and
+    // stays off the ordinary APK's classpath (see docs/SYSTEMUI_CONTRACT.md).
     implementation(project(":assistant:contract"))
 
     implementation(libs.androidx.core.ktx)

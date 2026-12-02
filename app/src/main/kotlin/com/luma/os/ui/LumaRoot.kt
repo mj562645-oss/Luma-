@@ -115,6 +115,9 @@ private fun settingsEntries(): List<SettingsEntry> = listOf(
 @Composable
 fun LumaRoot(initialDestination: SettingsDestination? = null) {
     val capabilities = LumaGraph.glassCapabilities
+    // Phase 7: vendor limitations and the one settings screen each fix opens, resolved once
+    // (PackageManager lookups) for the lifetime of this root.
+    val oemSnapshot = remember { LumaGraph.oemGuidance.snapshot() }
     val device = LumaGraph.device
     val repository = LumaGraph.settings
     val scope = rememberCoroutineScope()
@@ -332,6 +335,13 @@ private fun MainShell(
                         // screen that can grant it — and says so if none exists.
                         SystemIntents.openPermissionScreen(LumaGraph.appContext, permissionId)
                     },
+                    oemLimitations = oemSnapshot.limitations,
+                    oemFixAvailable = oemSnapshot::hasFix,
+                    onOpenOemFix = { fix ->
+                        oemSnapshot.targets[fix]?.let { target ->
+                            LumaGraph.oemGuidance.open(target).onFailure { LumaLog.w("LumaRoot", "OEM settings screen unavailable: ${it.message}") }
+                        }
+                    },
                 )
 
                 Destination.SETTINGS -> LumaSettingsScreen(
@@ -367,7 +377,7 @@ private fun MainShell(
                     modules = ModuleInventory.modules,
                     extraRows = listOf(
                         "Luma Assistant" to assistantLabel(assistantStatus),
-                        "OEM profile" to LumaGraph.oem.manufacturer,
+                        "Device" to "${oemSnapshot.profile.displayName} · Android ${LumaGraph.oemGuidance.androidVersion()}",
                     ),
                 )
             }

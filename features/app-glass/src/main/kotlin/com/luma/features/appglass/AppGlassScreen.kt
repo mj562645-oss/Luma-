@@ -51,6 +51,8 @@ import com.luma.core.glass.rememberGlassMaterial
 import com.luma.core.permissions.PermissionId
 import com.luma.core.permissions.PermissionState
 import com.luma.core.preferences.AppGlassSettings
+import com.luma.integrations.oem.OemFix
+import com.luma.integrations.oem.OemLimitation
 import com.luma.integrations.overlay.FloatingControlsActions
 import com.luma.integrations.overlay.FloatingControlsUi
 import com.luma.integrations.overlay.FloatingGlassControls
@@ -87,6 +89,9 @@ fun AppGlassScreen(
     onFloatingControlsChange: (Boolean) -> Unit,
     onPerAppPresetChange: (packageName: String, preset: GlassPreset?) -> Unit,
     onOpenPermissionSettings: (PermissionId) -> Unit,
+    oemLimitations: List<OemLimitation> = emptyList(),
+    oemFixAvailable: (OemFix) -> Boolean = { false },
+    onOpenOemFix: (OemFix) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -244,6 +249,16 @@ fun AppGlassScreen(
             onExcludedChange = onExcludedChange,
             onPerAppPresetChange = onPerAppPresetChange,
         )
+
+        if (oemLimitations.isNotEmpty()) {
+            Spacer(Modifier.height(LumaSpacing.lg))
+
+            OemCompatibilityCard(
+                limitations = oemLimitations,
+                fixAvailable = oemFixAvailable,
+                onOpenFix = onOpenOemFix,
+            )
+        }
 
         Spacer(Modifier.height(LumaSpacing.xxl))
     }
@@ -404,6 +419,50 @@ private fun PermissionCard(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Vendor-specific settings that get in the way of App Glass. Everything here came from
+ * [OemRegistry]; the buttons only appear when the device really has the screen, and
+ * opening one hands over to the OEM's own UI — Luma never flips the switch itself.
+ */
+@Composable
+private fun OemCompatibilityCard(
+    limitations: List<OemLimitation>,
+    fixAvailable: (OemFix) -> Boolean,
+    onOpenFix: (OemFix) -> Unit,
+) {
+    val material = LocalGlassMaterial.current
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        GlassSectionHeader("On this device")
+        limitations.forEachIndexed { index, limitation ->
+            GlassInfoCard(
+                title = limitation.title,
+                body = limitation.whatHappens,
+            )
+            Spacer(Modifier.height(LumaSpacing.xs))
+            // The hand-written path is shown even when no vendor screen could be resolved:
+            // OEMs rename these activities between versions, and the words still work.
+            Text(
+                text = "Affects: " + limitation.affects.joinToString { it.label } + ".\n" + limitation.fix.instruction,
+                style = MaterialTheme.typography.bodySmall,
+                color = material.mutedContentColor,
+            )
+            if (fixAvailable(limitation.fix)) {
+                Spacer(Modifier.height(LumaSpacing.sm))
+                GlassButton(
+                    onClick = { onOpenFix(limitation.fix) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = limitation.fix.buttonLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+            if (index < limitations.lastIndex) Spacer(Modifier.height(LumaSpacing.sm))
         }
     }
 }

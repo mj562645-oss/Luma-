@@ -181,6 +181,12 @@ settings, re-reads permissions, tracks Luma's own foreground state, polls the fo
 app only per `OverlayPollingPolicy`, and drives the window from
 `OverlayVisibilityPolicy`. No service, no wakelock, no notification channel.
 
+### `integrations:oem`
+Vendor knowledge as data. `OemProfile` (detected from `Build.MANUFACTURER`) carries the flags the glass layer and launcher already consume (`aggressiveBackgroundRestriction`, `blurQuirks`, `customisedSystemUi`). `OemRegistry` maps a profile to `OemLimitation`s — title, what happens, what it affects in Luma, a hand-written path, and `OemFixTarget`s (vendor component names, or a standard Android action as the guaranteed fallback). `OemGuidance` is the only class that touches `Context`: it resolves each target through `PackageManager` before it is offered and opens it with `startActivity`. Rules: no target is shown unless it resolves; the last target of every fix is always `ACTION_APPLICATION_DETAILS_SETTINGS`; Luma never changes a vendor setting itself. The card lives in `features:app-glass` ("On this device"), which is the only feature module allowed to depend on this integration.
+
+### `integrations:system-ui`
+The privileged boundary — see `docs/SYSTEMUI_CONTRACT.md`. Contains `SystemUiHooks`, `SystemUiCapability` and `UnavailableSystemUiHooks`, nothing else. **`:app` does not depend on it**; the module is compiled and unit-tested on its own so the seam is real, but it is unreachable from the ordinary APK. A privileged variant (platform-signed or `priv-app`) would implement the interface in a separate build and expose it over a versioned IPC contract; the ordinary APK would then discover it the way it discovers Luma Assistant, and keep showing "unavailable" when it is absent.
+
 ### `assistant:contract`
 The versioned IPC contract: `AssistantContract` (constants), `AssistantRequest` /
 `AssistantResponse` / `AssistantCapabilities` (typed models), `AssistantRequestValidator`
@@ -240,6 +246,9 @@ The IME composes into a window with no Activity. Like the overlay in Phase 3 it 
 ### Luma Assistant (Phase 6.2)
 
 The assistant APK is an *executor*: Luma OS binds it (same-signature permission + bind-time certificate check) and sends typed, allowlisted `AssistantRequest`s. A typed line is an `ASSISTANT_QUERY` whose `queryText` the assistant parses with `AssistantGrammar` (pure, verb-anchored, unit-tested) into a `ParsedCommand`; `AssistantExecutor` performs it through public Android APIs or refuses with a reason. Its capability set is only what it can do from its own process (flashlight, alarm, system settings, dial, launch app) — rendering profile, app glass and media stay with Luma OS and are reported `UNSUPPORTED`. Sensitive outcomes (a call) come back `REQUIRES_CONFIRMATION`; Luma OS shows the question and re-sends with `confirmed = true` only after the user accepts. `AssistantConnection.execute` correlates replies by request id (`CompletableDeferred`, bounded timeout; no reply → failure, never a guess). The dispatcher's `AssistantQuery` goes through `AssistantQueryHandler`, so gestures and the Playground card share one path.
+
+### Phase 7 — OEM guidance
+`LumaGraph.oemGuidance` (`OemGuidance(appContext)`) is created next to `oem`; `LumaRoot` passes `limitations()`, `availableTargets(fix)` and `open(fix)` into `AppGlassScreen` as three optional parameters, so the feature module never holds a `Context`. The module inventory lists `:integrations:oem` as implemented and `:integrations:system-ui` as `implemented = false` with the reason ("privileged boundary; not on this APK's classpath").
 
 ## 4. Data flow for a settings change
 

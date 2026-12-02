@@ -51,6 +51,8 @@ import java.io.File
 import com.luma.integrations.media.AndroidMediaSessionController
 import com.luma.integrations.media.MediaSessionController
 import com.luma.integrations.notifications.LumaNotificationListener
+import com.luma.integrations.oem.OemGuidance
+import com.luma.integrations.oem.OemProfile
 import com.luma.os.assistant.AssistantConnection
 import com.luma.features.controlcenter.ControlCenterViewModel
 import com.luma.features.gestures.GesturesViewModel
@@ -67,7 +69,6 @@ import com.luma.integrations.android.AndroidSystemControls
 import com.luma.integrations.android.AppCompatibilityScanner
 import com.luma.integrations.android.SettingsActionHandler
 import com.luma.integrations.android.SystemControls
-import com.luma.integrations.android.OemProfile
 import com.luma.integrations.overlay.GlassLayerCoordinator
 import com.luma.integrations.overlay.UnsupportedAppDetector
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,10 @@ object LumaGraph {
         private set
 
     lateinit var oem: OemProfile
+
+    /** Phase 7. What this OEM's software gets in the way of, and how to open its screens. */
+    lateinit var oemGuidance: OemGuidance
+        private set
         private set
 
     /** Process-wide main-thread scope for long-lived observers (Glass Layer). */
@@ -227,7 +232,8 @@ object LumaGraph {
             settings = DataStoreLumaSettingsRepository(appContext)
             permissions = AndroidPermissionChecker(appContext)
             appCompatibility = AndroidAppCompatibilityScanner(appContext)
-            oem = OemProfile.detect()
+            oemGuidance = OemGuidance(appContext)
+            oem = oemGuidance.profile()
             dispatchers = DefaultDispatcherProvider
             applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             database = LumaDatabaseProvider.get(appContext)
