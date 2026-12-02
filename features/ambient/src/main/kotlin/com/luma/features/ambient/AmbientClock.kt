@@ -13,6 +13,8 @@ data class AmbientUiState(
     val battery: com.luma.integrations.android.BatterySummary? = null,
     val background: com.luma.core.preferences.AmbientBackground = com.luma.core.preferences.AmbientBackground.PLAIN,
     val keepScreenOn: Boolean = false,
+    /** Phase 10 (schema v8). Whether the activity stays on top of the keyguard. */
+    val showOverLock: Boolean = false,
 )
 
 /**

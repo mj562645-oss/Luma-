@@ -20,7 +20,7 @@ class ControlTilePolicyTest {
 
         assertEquals(ControlKind.entries.size, arranged.size)
         assertTrue(arranged.all { it.enabled })
-        assertEquals(listOf("WIFI", "BLUETOOTH", "FLASHLIGHT", "DO_NOT_DISTURB", "AIRPLANE_MODE", "BATTERY_SAVER", "AUTO_ROTATE"), arranged.map { it.id })
+        assertEquals(listOf("WIFI", "BLUETOOTH", "FLASHLIGHT", "DO_NOT_DISTURB", "AIRPLANE_MODE", "BATTERY_SAVER", "AUTO_ROTATE", "LOCK_SCREEN"), arranged.map { it.id })
         assertEquals((0 until arranged.size).toList(), arranged.map { it.sortOrder })
     }
 
@@ -70,6 +70,20 @@ class ControlTilePolicyTest {
         val unknown = state(ControlKind.AUTO_ROTATE, ControlCapability.TOGGLE, isOn = null, action = "android.settings.DISPLAY_SETTINGS")
         assertEquals(TileDecision.OpenSettings("android.settings.DISPLAY_SETTINGS"), ControlTilePolicy.decide(unknown))
         assertEquals("State hidden by Android", ControlTilePolicy.describe(unknown))
+    }
+
+    @Test
+    fun `the lock tile is a button, not a switch`() {
+        // Allowed: one tap locks; there is no on/off state and nothing to toggle.
+        val ready = ControlState(ControlKind.LOCK_SCREEN, ControlCapability.MOMENTARY, isOn = null)
+        assertEquals(TileDecision.Perform, ControlTilePolicy.decide(ready))
+        assertEquals("Locks the screen", ControlTilePolicy.describe(ready))
+        assertEquals("Lock", ControlTilePolicy.label(ControlKind.LOCK_SCREEN))
+
+        // Not yet a device admin: the system's activation screen comes first.
+        val locked = ControlState(ControlKind.LOCK_SCREEN, ControlCapability.MOMENTARY, isOn = null, needsPermission = PermissionId.DEVICE_ADMIN)
+        assertEquals(TileDecision.RequestPermission(PermissionId.DEVICE_ADMIN), ControlTilePolicy.decide(locked))
+        assertEquals("Needs Device admin", ControlTilePolicy.describe(locked))
     }
 
     @Test

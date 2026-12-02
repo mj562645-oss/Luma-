@@ -104,6 +104,10 @@ class DataStoreLumaSettingsRepository(
         updateAmbient { it.copy(keepScreenOn = keepOn) }
     }
 
+    override suspend fun setAmbientShowOverLock(show: Boolean) {
+        updateAmbient { it.copy(showOverLock = show) }
+    }
+
     override suspend fun updateKeyboard(transform: (KeyboardSettings) -> KeyboardSettings) {
         mutate { it.copy(keyboard = transform(it.keyboard)) }
     }

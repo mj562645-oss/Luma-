@@ -241,6 +241,48 @@ object ControlIcons {
         }
     }
 
+    /**
+     * A padlock: a filled rounded body (x 5–19, y 10–20, radius 2) and a stroked shackle
+     * (x 8–16, up to y 2). Each corner arc starts exactly where the edge before it ends.
+     */
+    val Lock: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Lock",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        )
+            .path(
+                fill = SolidColor(Color.Black),
+                pathBuilder = {
+                    moveTo(7f, 10f)
+                    horizontalLineTo(17f)
+                    arcTo(Rect(15f, 10f, 19f, 14f), startAngle = 270f, sweepAngle = 90f, forceMoveTo = false)
+                    verticalLineTo(18f)
+                    arcTo(Rect(15f, 16f, 19f, 20f), startAngle = 0f, sweepAngle = 90f, forceMoveTo = false)
+                    horizontalLineTo(7f)
+                    arcTo(Rect(5f, 16f, 9f, 20f), startAngle = 90f, sweepAngle = 90f, forceMoveTo = false)
+                    verticalLineTo(12f)
+                    arcTo(Rect(5f, 10f, 9f, 14f), startAngle = 180f, sweepAngle = 90f, forceMoveTo = false)
+                    close()
+                },
+            )
+            .path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                pathBuilder = {
+                    moveTo(8f, 10f)
+                    verticalLineTo(6f)
+                    arcTo(Rect(8f, 2f, 16f, 10f), startAngle = 180f, sweepAngle = 180f, forceMoveTo = false)
+                    verticalLineTo(10f)
+                },
+            )
+            .build()
+    }
+
     fun forKind(kind: ControlKind): ImageVector = when (kind) {
         ControlKind.WIFI -> Wifi
         ControlKind.BLUETOOTH -> Bluetooth
@@ -249,6 +291,7 @@ object ControlIcons {
         ControlKind.BATTERY_SAVER -> BatterySaver
         ControlKind.AUTO_ROTATE -> AutoRotate
         ControlKind.DO_NOT_DISTURB -> DoNotDisturb
+        ControlKind.LOCK_SCREEN -> Lock
     }
 
     private fun androidx.compose.ui.graphics.vector.PathBuilder.ray(x1: Float, y1: Float, x2: Float, y2: Float) {

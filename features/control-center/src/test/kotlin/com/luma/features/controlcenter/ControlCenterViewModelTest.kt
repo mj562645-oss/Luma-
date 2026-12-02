@@ -82,6 +82,27 @@ class ControlCenterViewModelTest {
     }
 
     @Test
+    fun `tapping Lock locks once when allowed and asks for device admin until then`() = runTest(dispatcher) {
+        val controls = FakeControls()
+        controls.states[ControlKind.LOCK_SCREEN] =
+            ControlState(ControlKind.LOCK_SCREEN, ControlCapability.MOMENTARY, isOn = null, needsPermission = PermissionId.DEVICE_ADMIN)
+        val viewModel = ControlCenterViewModel(controls, FakeTileRepository(), TestDispatchers(dispatcher))
+        advanceUntilIdle()
+
+        assertEquals(TileDecision.RequestPermission(PermissionId.DEVICE_ADMIN), viewModel.tap(ControlKind.LOCK_SCREEN))
+        assertTrue(controls.setCalls.isEmpty()) // nothing is "toggled" while the grant is missing
+
+        controls.states[ControlKind.LOCK_SCREEN] = ControlState(ControlKind.LOCK_SCREEN, ControlCapability.MOMENTARY, isOn = null)
+        controls.outcomes[ControlKind.LOCK_SCREEN] = ControlOutcome.Performed
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertNull(viewModel.tap(ControlKind.LOCK_SCREEN))
+        assertEquals(listOf(ControlKind.LOCK_SCREEN to true), controls.setCalls)
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
     fun `hiding a tile is persisted and collapses the shown set`() = runTest(dispatcher) {
         val repo = FakeTileRepository()
         val viewModel = ControlCenterViewModel(FakeControls(), repo, TestDispatchers(dispatcher))
@@ -136,12 +157,15 @@ private class FakeControls : SystemControls {
     val states = mutableMapOf<ControlKind, ControlState>()
     val setCalls = mutableListOf<Pair<ControlKind, Boolean>>()
     val brightnessWrites = mutableListOf<Float>()
+    /** A fixed answer for one tile's `set` (momentary tiles never report Toggled). */
+    val outcomes = mutableMapOf<ControlKind, ControlOutcome>()
     var canWrite = false
 
     override fun read(kind: ControlKind): ControlState = states.getOrPut(kind) { ControlState(kind, ControlCapability.SETTINGS_ONLY, isOn = null, settingsAction = "panel") }
     override fun readAll(): Map<ControlKind, ControlState> = ControlKind.entries.associateWith(::read)
     override fun set(kind: ControlKind, enabled: Boolean): ControlOutcome {
         setCalls += kind to enabled
+        outcomes[kind]?.let { return it }
         states[kind] = read(kind).copy(isOn = enabled)
         return ControlOutcome.Toggled
     }

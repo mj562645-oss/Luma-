@@ -3,18 +3,22 @@ package com.luma.features.launcher
 import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.database.homelayout.HomeArea
 import com.luma.core.database.homelayout.HomeArrangement
-import GlassPreset
-import GlassTuning
-import RenderingProfile
+import com.luma.core.glass.capabilities.GlassPreset
+import com.luma.core.glass.capabilities.GlassTuning
+import com.luma.core.glass.capabilities.RenderingProfile
 import com.luma.core.database.homelayout.HomeItem
 import com.luma.core.database.homelayout.HomeLayoutRepository
 import com.luma.core.database.homelayout.HomeLayoutSnapshot
 import com.luma.core.preferences.AppGlassSettings
+import com.luma.core.preferences.AmbientBackground
+import com.luma.core.preferences.AmbientSettings
 import com.luma.core.preferences.AppearanceSettings
+import com.luma.core.preferences.KeyboardSettings
 import com.luma.core.preferences.LumaSettings
+import com.luma.core.preferences.RenderingSchedule
 import com.luma.core.preferences.LumaSettingsRepository
-import OnboardingState
-import ThemeMode
+import com.luma.core.preferences.OnboardingState
+import com.luma.core.preferences.ThemeMode
 import com.luma.core.preferences.WallpaperMode
 import com.luma.integrations.android.AppCatalog
 import com.luma.integrations.android.HomeRoleChecker
@@ -171,6 +175,14 @@ private class FakeSettingsRepository : LumaSettingsRepository {
     override suspend fun setThemeMode(mode: ThemeMode) = Unit
     override suspend fun setDynamicColor(enabled: Boolean) = Unit
     override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+    override suspend fun updateAmbient(transform: (AmbientSettings) -> AmbientSettings) {
+        flow.value = flow.value.copy(ambient = transform(flow.value.ambient))
+    }
+    override suspend fun setAmbientBackground(background: AmbientBackground) = updateAmbient { it.copy(background = background) }
+    override suspend fun setAmbientKeepScreenOn(keepOn: Boolean) = updateAmbient { it.copy(keepScreenOn = keepOn) }
+    override suspend fun setAmbientShowOverLock(show: Boolean) = updateAmbient { it.copy(showOverLock = show) }
+    override suspend fun updateKeyboard(transform: (KeyboardSettings) -> KeyboardSettings) = Unit
+    override suspend fun updateSchedule(transform: (RenderingSchedule) -> RenderingSchedule) = Unit
 }
 
 private class FakeCatalog : AppCatalog {

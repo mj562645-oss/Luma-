@@ -46,6 +46,8 @@ internal object LumaSettingsKeys {
     /** Phase 5. `AmbientBackground` name; missing/unknown reads as PLAIN. */
     val AMBIENT_BACKGROUND: Preferences.Key<String> = stringPreferencesKey("ambient_background")
     val AMBIENT_KEEP_SCREEN_ON: Preferences.Key<Boolean> = booleanPreferencesKey("ambient_keep_screen_on")
+    /** Schema v8. Absent in a v1–v7 document → the Ambient clock does not show over the lock screen. */
+    val AMBIENT_SHOW_OVER_LOCK: Preferences.Key<Boolean> = booleanPreferencesKey("ambient_show_over_lock")
 
     /** Phase 5. Keyboard; missing keys read as [KeyboardSettings] defaults. */
     val KEYBOARD_HEIGHT_DP: Preferences.Key<Int> = intPreferencesKey("keyboard_height_dp")

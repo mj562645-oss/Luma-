@@ -58,7 +58,16 @@ object GestureCatalog {
         action = LumaAction.OpenSettings(SettingsDestination.LUMA_SETTINGS),
     )
 
-    val targets: List<GestureTarget> = listOf(controlCenter, notifications, ambient, lumaHome, lumaSettings)
+    /** Phase 10. Double-tap to lock: Android's `lockNow`, so only while Luma is a device admin. */
+    val lockScreen = GestureTarget(
+        id = "lock_screen",
+        title = "Lock screen",
+        subtitle = "Lock the screen now (needs device admin)",
+        action = LumaAction.LockScreen,
+        requiredPermission = PermissionId.DEVICE_ADMIN,
+    )
+
+    val targets: List<GestureTarget> = listOf(controlCenter, notifications, ambient, lumaHome, lumaSettings, lockScreen)
 
     fun byId(id: String): GestureTarget? = targets.firstOrNull { it.id == id }
 

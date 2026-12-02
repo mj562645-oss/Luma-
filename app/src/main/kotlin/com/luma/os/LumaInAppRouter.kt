@@ -59,6 +59,7 @@ class LumaInAppRouter(context: Context) : InAppRouter {
             SettingsDestination.GESTURES,
             SettingsDestination.LUMA_SETTINGS,
             SettingsDestination.KEYBOARD,
+            SettingsDestination.LOCK_SCREEN,
             -> {
                 val intent = Intent(appContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

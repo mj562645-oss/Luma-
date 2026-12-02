@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
+import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -29,7 +30,14 @@ interface PermissionChecker {
  * system Settings screen or nothing at all.
  */
 class AndroidPermissionChecker(
-    private val context: Context,
+    context: Context,
+    /**
+     * Phase 10: Luma's device-admin receiver, whose active state is what
+     * [PermissionId.DEVICE_ADMIN] means. The class lives in `:integrations:android`, so the
+     * composition root hands the component in; `null` (tests, or a build without it) reads
+     * as not granted rather than guessing.
+     */
+    private val deviceAdmin: ComponentName? = null,
 ) : PermissionChecker {
 
     private val appContext: Context = context.applicationContext
@@ -109,6 +117,18 @@ class AndroidPermissionChecker(
 
         PermissionId.CAMERA -> runtimePermission(Manifest.permission.CAMERA)
         PermissionId.CALENDAR -> runtimePermission(Manifest.permission.READ_CALENDAR)
+
+        PermissionId.DEVICE_ADMIN -> PermissionState(
+            id = id,
+            status = if (isDeviceAdminActive()) PermissionStatus.GRANTED else PermissionStatus.DENIED,
+        )
+    }
+
+    /** `DevicePolicyManager.isAdminActive` for Luma's own receiver; the documented check. */
+    private fun isDeviceAdminActive(): Boolean {
+        val admin = deviceAdmin ?: return false
+        val manager = appContext.getSystemService(DevicePolicyManager::class.java) ?: return false
+        return runCatching { manager.isAdminActive(admin) }.getOrDefault(false)
     }
 
     private fun hasNotificationPolicyAccess(): Boolean {

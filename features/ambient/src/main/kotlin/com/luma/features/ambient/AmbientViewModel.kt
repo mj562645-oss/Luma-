@@ -37,7 +37,13 @@ class AmbientViewModel(
     init {
         viewModelScope.launch {
             settings.settings.collect { document ->
-                _state.update { it.copy(background = document.ambient.background, keepScreenOn = document.ambient.keepScreenOn) }
+                _state.update {
+                    it.copy(
+                        background = document.ambient.background,
+                        keepScreenOn = document.ambient.keepScreenOn,
+                        showOverLock = document.ambient.showOverLock,
+                    )
+                }
             }
         }
         tick()
@@ -60,6 +66,11 @@ class AmbientViewModel(
 
     fun setKeepScreenOn(keepOn: Boolean) {
         viewModelScope.launch { settings.setAmbientKeepScreenOn(keepOn) }
+    }
+
+    /** Phase 10 (schema v8). Whether the activity asks to stay on top of the keyguard. */
+    fun setShowOverLock(show: Boolean) {
+        viewModelScope.launch { settings.setAmbientShowOverLock(show) }
     }
 
     companion object {

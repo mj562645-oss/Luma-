@@ -34,6 +34,14 @@ sealed interface LumaAction {
     /** Toggle the flashlight LED (needs camera permission on most devices). */
     data class SetFlashlight(val enabled: Boolean) : LumaAction
 
+    /**
+     * Lock the screen now (Phase 10). Android lets an app do this only as an active
+     * device admin (`DevicePolicyManager.lockNow`); the dispatcher refuses honestly when
+     * the user has not made Luma one. Locking harms nothing — the user unlocks — so it is
+     * `NORMAL`: a Home gesture must be able to fire it without a confirmation step.
+     */
+    data object LockScreen : LumaAction
+
     /** Free-form assistant text; only ever handled by the assistant process. */
     data class AssistantQuery(val text: String) : LumaAction
 }
@@ -60,6 +68,8 @@ enum class SettingsDestination {
     KEYBOARD,
     /** Luma's gesture settings (Phase 5). */
     GESTURES,
+    /** Luma's lock screen page (Phase 10): screen-lock status, Lock now (device admin), Ambient over the lock screen. */
+    LOCK_SCREEN,
     /** Luma's own settings hub — the Phase 5 surfaces and their entry points. */
     LUMA_SETTINGS,
     SYSTEM_DISPLAY,
@@ -134,6 +144,7 @@ object ActionPolicy {
         is LumaAction.OpenSettings,
         is LumaAction.MediaCommand,
         is LumaAction.AssistantQuery,
+        is LumaAction.LockScreen,
         -> ActionSensitivity.NORMAL
 
         is LumaAction.UpdateAppGlass,

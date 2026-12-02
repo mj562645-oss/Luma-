@@ -28,6 +28,8 @@ class AndroidActionDispatcher(
     private val media: MediaCommandHandler?,
     /** Phase 6.2: the Luma Assistant, when installed and paired; `null` → the action fails honestly. */
     private val assistant: AssistantQueryHandler? = null,
+    /** Phase 10: locks the screen for `LockScreen` (a Home gesture); `null` → refused honestly. */
+    private val screenLock: ScreenLock? = null,
 ) : ActionDispatcher {
 
     private val appContext: Context = context.applicationContext
@@ -65,6 +67,16 @@ class AndroidActionDispatcher(
 
             is LumaAction.SetFlashlight -> controls?.let { handleFlashlight(it, action.enabled) }
                 ?: ActionResult.Failed("Flashlight control is unavailable")
+
+            is LumaAction.LockScreen -> screenLock?.let { lock ->
+                when {
+                    // The gesture's permission gate normally catches this first; the user may
+                    // have withdrawn device admin since, so say so rather than pretending.
+                    !lock.canLockNow() -> ActionResult.Rejected("Lock now needs device admin — grant it in Luma settings → Lock screen")
+                    lock.lockNow() -> ActionResult.Success()
+                    else -> ActionResult.Failed("Android refused to lock the screen")
+                }
+            } ?: ActionResult.Failed("Locking the screen is unavailable on this device")
 
             is LumaAction.AssistantQuery ->
                 assistant?.query(action.text, confirmed)

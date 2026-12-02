@@ -59,6 +59,8 @@ import com.luma.os.assistant.AssistantConnection
 import com.luma.features.controlcenter.ControlCenterViewModel
 import com.luma.features.gestures.GesturesViewModel
 import com.luma.features.launcher.LauncherViewModel
+import com.luma.features.lockscreen.LockScreenStatus
+import com.luma.features.lockscreen.LockScreenViewModel
 import com.luma.integrations.android.AndroidActionDispatcher
 import com.luma.integrations.android.AssistantQueryHandler
 import com.luma.integrations.android.AndroidAppCatalog
@@ -67,7 +69,10 @@ import com.luma.integrations.android.AndroidAppCompatibilityScanner
 import com.luma.integrations.android.AndroidAppLauncher
 import com.luma.integrations.android.AndroidForegroundAppTracker
 import com.luma.integrations.android.AndroidHomeRole
+import com.luma.integrations.android.AndroidScreenLock
 import com.luma.integrations.android.AndroidSystemControls
+import com.luma.integrations.android.LumaDeviceAdmin
+import com.luma.integrations.android.ScreenLock
 import com.luma.integrations.android.AppCompatibilityScanner
 import com.luma.integrations.android.SettingsActionHandler
 import com.luma.integrations.android.SystemControls
@@ -99,6 +104,10 @@ import kotlinx.coroutines.launch
  *
  * Phase 5 adds the Control Center (quick settings over public APIs, tile arrangement in
  * Room), Gestures (binding table + [ActionDispatcher]) and the settings hub routes.
+ *
+ * Phase 10 adds the lock-screen boundary: [screenLock] (`integrations:android`) powers the
+ * Control Center's Lock tile, the LockScreen gesture target and the Lock screen page; the
+ * permission checker is told which device-admin component "Device admin" refers to.
  */
 object LumaGraph {
 
@@ -130,6 +139,9 @@ object LumaGraph {
     /** Phase 9. Hosting the widgets other apps publish, through Android's AppWidgetHost. */
     lateinit var appWidgets: AppWidgetHosting
         private set
+
+    /** Phase 10. What Android lets Luma do about the lock screen; reads the device, never assumes. */
+    lateinit var screenLock: ScreenLock
         private set
 
     /** Process-wide main-thread scope for long-lived observers (Glass Layer). */
@@ -236,7 +248,8 @@ object LumaGraph {
             device = AndroidDeviceCapabilityDetector(appContext).detect()
             glassCapabilities = GlassCapabilityResolver.resolve(device)
             settings = DataStoreLumaSettingsRepository(appContext)
-            permissions = AndroidPermissionChecker(appContext)
+            // Phase 10: the checker learns which receiver "Device admin" means from the graph.
+            permissions = AndroidPermissionChecker(appContext, LumaDeviceAdmin.component(appContext))
             appCompatibility = AndroidAppCompatibilityScanner(appContext)
             oemGuidance = OemGuidance(appContext)
             oem = oemGuidance.profile()
@@ -248,7 +261,8 @@ object LumaGraph {
             appCatalog = AndroidAppCatalog(appContext, dispatchers)
             appLauncher = AndroidAppLauncher(appContext)
             homeRole = AndroidHomeRole(appContext)
-            controls = AndroidSystemControls(appContext, permissions)
+            screenLock = AndroidScreenLock(appContext)
+            controls = AndroidSystemControls(appContext, permissions, screenLock)
             controlTiles = RoomControlTileRepository(database)
             gestureBindings = RoomGestureBindingRepository(database)
             notificationPreferences = RoomNotificationPreferenceRepository(database)
@@ -276,6 +290,7 @@ object LumaGraph {
                 controls = controls,
                 media = MediaCommandAdapter(media),
                 assistant = AssistantQueryAdapter { text, confirmed -> askAssistant(text, confirmed).toActionResult() },
+                screenLock = screenLock,
             )
             foregroundApps = AndroidForegroundAppTracker(appContext)
             glassLayer = GlassLayerCoordinator(
@@ -328,6 +343,20 @@ object LumaGraph {
         NotificationsViewModel.factory(notificationPreferences) { LumaNotificationListener.isAuthorised(appContext) }
 
     fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
+
+    /** Phase 10. The Lock screen page reads the device through [screenLock]; the one preference it owns is the Ambient over-lock choice. */
+    fun lockScreenViewModelFactory(): ViewModelProvider.Factory = LockScreenViewModel.factory(
+        ambient = settings.settings.map { it.ambient },
+        setShowOverLock = { show -> settings.setAmbientShowOverLock(show) },
+        readStatus = {
+            LockScreenStatus(
+                deviceSecure = screenLock.isDeviceSecure(),
+                canLockNow = screenLock.canLockNow(),
+                canShowOverLock = screenLock.canShowOverLockScreen(),
+            )
+        },
+        dispatchers = dispatchers,
+    )
 
     /**
      * One typed request to the assistant. `confirmed` is only ever `true` after the UI

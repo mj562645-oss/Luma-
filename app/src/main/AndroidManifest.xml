@@ -73,6 +73,12 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!--
+      Lock screen (Phase 10): the device-admin receiver (declared by :integrations:android with
+      the force-lock policy only) is how Android lets an app lock the screen. It becomes
+      active only after the user accepts the system's own activation screen; until then
+      Luma reports Lock now as unavailable. BIND_DEVICE_ADMIN is not requested here — it is
+      the permission that guards the receiver, and only the system holds it.
+
       Deliberately absent from this manifest: BIND_ACCESSIBILITY_SERVICE, RECORD_AUDIO,
       INTERNET, WAKE_LOCK and FOREGROUND_SERVICE. Luma OS requests a permission only when
       the feature that needs it is actually used, from the screen that needs it; none of

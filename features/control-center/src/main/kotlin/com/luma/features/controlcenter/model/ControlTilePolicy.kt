@@ -9,6 +9,8 @@ import com.luma.core.permissions.PermissionId
 /** What tapping a tile should do, decided from the device's honest answer alone. */
 sealed interface TileDecision {
     data class Toggle(val to: Boolean) : TileDecision
+    /** A momentary tile (Lock screen): one tap performs the action; there is no state to flip. */
+    data object Perform : TileDecision
     data class RequestPermission(val permission: PermissionId) : TileDecision
     data class OpenSettings(val action: String) : TileDecision
     data object Nothing : TileDecision
@@ -37,6 +39,7 @@ object ControlTilePolicy {
     fun decide(state: ControlState): TileDecision = when {
         state.capability == ControlCapability.UNAVAILABLE -> TileDecision.Nothing
         state.needsPermission != null -> TileDecision.RequestPermission(state.needsPermission)
+        state.capability == ControlCapability.MOMENTARY -> TileDecision.Perform
         state.capability == ControlCapability.SETTINGS_ONLY ->
             state.settingsAction?.let { TileDecision.OpenSettings(it) } ?: TileDecision.Nothing
         state.isOn == null -> state.settingsAction?.let { TileDecision.OpenSettings(it) } ?: TileDecision.Nothing
@@ -47,6 +50,7 @@ object ControlTilePolicy {
     fun describe(state: ControlState): String = when {
         state.capability == ControlCapability.UNAVAILABLE -> state.unavailableReason ?: "Unavailable"
         state.needsPermission != null -> "Needs ${state.needsPermission.title}"
+        state.capability == ControlCapability.MOMENTARY -> "Locks the screen"
         state.isOn == null && state.capability == ControlCapability.SETTINGS_ONLY -> "Opens Settings"
         state.isOn == null -> "State hidden by Android"
         state.capability == ControlCapability.SETTINGS_ONLY -> if (state.isOn) "On · opens Settings" else "Off · opens Settings"
@@ -63,6 +67,7 @@ object ControlTilePolicy {
         ControlKind.BATTERY_SAVER -> "Battery Saver"
         ControlKind.AUTO_ROTATE -> "Auto-rotate"
         ControlKind.DO_NOT_DISTURB -> "Do Not Disturb"
+        ControlKind.LOCK_SCREEN -> "Lock"
     }
 
     /** How many tiles the collapsed Control Center shows; the rest sit behind "More". */
@@ -76,5 +81,7 @@ object ControlTilePolicy {
         ControlKind.AIRPLANE_MODE.name,
         ControlKind.BATTERY_SAVER.name,
         ControlKind.AUTO_ROTATE.name,
+        // Phase 10. Last, so the four tiles the collapsed sheet shows are unchanged.
+        ControlKind.LOCK_SCREEN.name,
     )
 }

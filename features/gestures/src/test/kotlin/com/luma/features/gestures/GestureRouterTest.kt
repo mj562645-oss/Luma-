@@ -26,6 +26,27 @@ class GestureRouterTest {
         assertNull(GestureBindingCodec.decode(GestureBindingRecord("g", "SetFlashlight", "true")))
         assertNull(GestureBindingCodec.decode(GestureBindingRecord("g", "OpenSettings", "NOT_A_DESTINATION")))
         assertNull(GestureBindingCodec.decode(GestureBindingRecord("g", "LaunchApp", " ")))
+        assertNull(GestureBindingCodec.decode(GestureBindingRecord("g", "SetFlashlight", "true")))
+        assertNull(GestureBindingCodec.decode(GestureBindingRecord("g", "OpenSettings", null)))
+
+        // Phase 10: the lock target carries no argument and round-trips on its name alone.
+        val locked = GestureBindingCodec.encode("g", LumaAction.LockScreen)
+        assertEquals("LockScreen", locked?.action)
+        assertNull(locked?.actionArgument)
+        assertEquals(LumaAction.LockScreen, GestureBindingCodec.decode(locked!!))
+    }
+
+    @Test
+    fun `the lock target needs device admin before a gesture may lock`() {
+        val record = GestureBindingCodec.encode(GestureKind.DOUBLE_TAP.id, GestureCatalog.lockScreen.action)!!
+        assertEquals(
+            GestureResolution.NeedsPermission(GestureCatalog.lockScreen, PermissionId.DEVICE_ADMIN),
+            GestureRouter.resolve(GestureKind.DOUBLE_TAP, listOf(record)) { false },
+        )
+        assertEquals(
+            GestureResolution.Dispatch(LumaAction.LockScreen),
+            GestureRouter.resolve(GestureKind.DOUBLE_TAP, listOf(record)) { it == PermissionId.DEVICE_ADMIN },
+        )
     }
 
     @Test

@@ -41,6 +41,7 @@ object SystemIntents {
             SettingsDestination.KEYBOARD,
             SettingsDestination.GESTURES,
             SettingsDestination.LUMA_SETTINGS,
+            SettingsDestination.LOCK_SCREEN,
             -> return AppResult.failure(
                 AppError.UnsupportedCapability("No system screen for $destination"),
             )
@@ -59,13 +60,25 @@ object SystemIntents {
         }
 
     /**
-     * Opens the system Settings screen that can grant [permissionId].
+     * Opens the system Settings screen that can grant [permissionId] (no result awaited;
+     * use [permissionScreenIntent] with an activity-result launcher when the caller wants
+     * to re-read the grant afterwards).
+     */
+    fun openPermissionScreen(context: Context, permissionId: PermissionId): AppResult<Unit> =
+        permissionScreenIntent(context, permissionId).map { intent ->
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+    /**
+     * The system screen that can grant [permissionId], ready to launch, or a failure.
      *
      * Only [PermissionId]s whose [PermissionId.settingsAction] is non-null can be opened
      * this way; a runtime permission (camera, notifications) must be requested through the
      * platform dialog by the calling Activity instead, and this reports that honestly.
+     * Device admin (Phase 10) is the one screen that needs extras — the admin component and
+     * the explanation — so it is built by [LumaDeviceAdmin] rather than from the action alone.
      */
-    fun openPermissionScreen(context: Context, permissionId: PermissionId): AppResult<Unit> {
+    fun permissionScreenIntent(context: Context, permissionId: PermissionId): AppResult<Intent> {
         val action = permissionId.settingsAction
             ?: return AppResult.failure(
                 AppError.UnsupportedCapability(
@@ -73,33 +86,33 @@ object SystemIntents {
                 ),
             )
 
-        val intent = Intent(action).apply {
-            // The special-access screens scope themselves to a package URI where supported.
-            when (permissionId) {
-                PermissionId.DISPLAY_OVER_OTHER_APPS,
-                PermissionId.WRITE_SYSTEM_SETTINGS,
-                PermissionId.IGNORE_BATTERY_OPTIMIZATIONS,
-                PermissionId.SCHEDULE_EXACT_ALARM,
-                PermissionId.PACKAGE_USAGE_STATS,
-                -> data = Uri.parse("package:${context.packageName}")
+        val intent = when (permissionId) {
+            PermissionId.DEVICE_ADMIN -> return runCatching { LumaDeviceAdmin.setupIntent(context) }
+                .fold(
+                    onSuccess = { AppResult.ok(it) },
+                    onFailure = { AppResult.failure(AppError.UnsupportedCapability("This device has no device admin screen")) },
+                )
 
-                else -> Unit
+            else -> Intent(action).apply {
+                // The special-access screens scope themselves to a package URI where supported.
+                when (permissionId) {
+                    PermissionId.DISPLAY_OVER_OTHER_APPS,
+                    PermissionId.WRITE_SYSTEM_SETTINGS,
+                    PermissionId.IGNORE_BATTERY_OPTIMIZATIONS,
+                    PermissionId.SCHEDULE_EXACT_ALARM,
+                    PermissionId.PACKAGE_USAGE_STATS,
+                    -> data = Uri.parse("package:${context.packageName}")
+
+                    else -> Unit
+                }
             }
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         val resolved = runCatching { intent.resolveActivity(context.packageManager) }.getOrNull()
-        if (resolved == null) {
-            return AppResult.failure(
-                AppError.UnsupportedCapability("No settings screen for ${permissionId.name}"),
-            )
-        }
-
-        return runCatching {
-            context.startActivity(intent)
-            AppResult.ok(Unit)
-        }.getOrElse { error ->
-            AppResult.failure(AppError.Io("Could not open settings", error))
+        return if (resolved == null) {
+            AppResult.failure(AppError.UnsupportedCapability("No settings screen for ${permissionId.name}"))
+        } else {
+            AppResult.ok(intent)
         }
     }
 }

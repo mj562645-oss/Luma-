@@ -113,6 +113,24 @@ enum class PermissionId(
             "events. Events are read only while a calendar widget is on your Home screen " +            "and never leave the device.",
     ),
 
+    /**
+     * Lock the screen now (Phase 10) — the only thing Android lets an app do about its
+     * lock screen, and only as an active device admin. Granted on the system's own
+     * "Activate device admin" screen; Luma asks for the single `force-lock` policy.
+     * `androidPermission` is `null` on purpose: `BIND_DEVICE_ADMIN` is a permission only
+     * the system holds (it guards Luma's receiver), never one Luma requests.
+     */
+    DEVICE_ADMIN(
+        kind = PermissionKind.SPECIAL_SETTINGS,
+        androidPermission = null,
+        settingsAction = android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN,
+        title = "Device admin",
+        rationale = "Optional, and only for Lock now (Control Center tile or Home gesture): Android lets " +
+            "an app lock the screen only as a device admin. Luma asks for one policy — lock the " +
+            "screen — and nothing else. Withdraw it any time in Settings → Security → Device admin " +
+            "apps; Android asks you to do so before uninstalling Luma.",
+    ),
+
     /** Use the camera LED as a flashlight in the Control Center. */
     CAMERA(
         kind = PermissionKind.RUNTIME,

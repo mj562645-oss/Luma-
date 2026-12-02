@@ -59,6 +59,8 @@ object LumaSettingsMapper {
             .firstOrNull { it.name == preferences[LumaSettingsKeys.AMBIENT_BACKGROUND] }
             ?: AmbientBackground.PLAIN
         val keepScreenOn = preferences[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] ?: false
+        // v8: a v1–v7 document predates this key and reads as off.
+        val showOverLock = preferences[LumaSettingsKeys.AMBIENT_SHOW_OVER_LOCK] ?: false
 
         // A v1–v5 document predates the keyboard block; every missing key is a default.
         val keyboard = KeyboardSettings(
@@ -104,7 +106,7 @@ object LumaSettingsMapper {
                 dynamicColor = preferences[LumaSettingsKeys.DYNAMIC_COLOR] ?: true,
                 launcherWallpaper = launcherWallpaper,
             ),
-            ambient = AmbientSettings(background = ambientBackground, keepScreenOn = keepScreenOn),
+            ambient = AmbientSettings(background = ambientBackground, keepScreenOn = keepScreenOn, showOverLock = showOverLock),
             keyboard = keyboard,
             schedule = schedule,
             onboarding = OnboardingState(
@@ -157,6 +159,7 @@ object LumaSettingsMapper {
 
         this[LumaSettingsKeys.AMBIENT_BACKGROUND] = settings.ambient.background.name
         this[LumaSettingsKeys.AMBIENT_KEEP_SCREEN_ON] = settings.ambient.keepScreenOn
+        this[LumaSettingsKeys.AMBIENT_SHOW_OVER_LOCK] = settings.ambient.showOverLock
 
         this[LumaSettingsKeys.KEYBOARD_HEIGHT_DP] = settings.keyboard.heightDp.coerceIn(
             KeyboardSettings.MIN_HEIGHT_DP,

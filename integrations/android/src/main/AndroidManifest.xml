@@ -18,6 +18,28 @@
     <!-- Switch Do Not Disturb (total silence / off) once the user grants DND access. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
+    <!--
+      Lock screen (Phase 10): Luma's device admin, the only way Android lets an app lock
+      the screen (DevicePolicyManager.lockNow). Exported because the system must be able
+      to bind to it; BIND_DEVICE_ADMIN means only the system can — an app cannot request
+      that permission. The policy file asks for force-lock alone. Android shows its own
+      activation screen and lists that one policy; Luma never claims admin state the user
+      has not granted, and reports "Lock now unavailable" until they have.
+    -->
+    <application>
+        <receiver
+            android:name=".LumaDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/luma_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

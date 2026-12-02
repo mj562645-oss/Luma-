@@ -16,8 +16,8 @@ import com.luma.core.common.result.AppResult
 import com.luma.core.permissions.PermissionChecker
 import com.luma.core.permissions.PermissionId
 
-/** The quick settings Luma's Control Center offers. */
-enum class ControlKind { WIFI, BLUETOOTH, AIRPLANE_MODE, FLASHLIGHT, BATTERY_SAVER, AUTO_ROTATE, DO_NOT_DISTURB }
+/** The quick settings Luma's Control Center offers. `LOCK_SCREEN` (Phase 10) is the one button among switches. */
+enum class ControlKind { WIFI, BLUETOOTH, AIRPLANE_MODE, FLASHLIGHT, BATTERY_SAVER, AUTO_ROTATE, DO_NOT_DISTURB, LOCK_SCREEN }
 
 /**
  * What Luma may do with a quick setting on this device. Nothing here guesses: when
@@ -33,6 +33,12 @@ enum class ControlCapability {
 
     /** The device cannot do this at all (e.g. no flash unit). */
     UNAVAILABLE,
+
+    /**
+     * A button, not a switch (Lock screen): tapping performs the action once; there is no
+     * on/off state to show. Needs whatever [ControlState.needsPermission] names first.
+     */
+    MOMENTARY,
 }
 
 /** One quick setting as the tile shows it. `isOn` is `null` when the device will not tell us. */
@@ -58,6 +64,9 @@ sealed interface ControlOutcome {
 
     /** Luma may not flip this one: open the system screen that can. */
     data class OpenSettings(val action: String) : ControlOutcome
+
+    /** A momentary action (Lock screen) ran: the device accepted it. */
+    data object Performed : ControlOutcome
 
     data class Unavailable(val reason: String) : ControlOutcome
 }
@@ -98,6 +107,8 @@ interface SystemControls {
 class AndroidSystemControls(
     context: Context,
     private val permissions: PermissionChecker,
+    /** Phase 10: powers the Lock tile; `null` → the tile says the device cannot lock. */
+    private val screenLock: ScreenLock? = null,
 ) : SystemControls {
 
     private val appContext: Context = context.applicationContext
@@ -176,6 +187,19 @@ class AndroidSystemControls(
             needsPermission = if (hasDndAccess()) null else PermissionId.NOTIFICATION_POLICY_ACCESS,
             settingsAction = Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
         )
+
+        // A button, not a switch: no state to show. Until the user makes Luma a device
+        // admin the tile asks for that (the system's activation screen) instead of locking.
+        ControlKind.LOCK_SCREEN -> {
+            val lock = screenLock
+            ControlState(
+                kind = kind,
+                capability = if (lock == null) ControlCapability.UNAVAILABLE else ControlCapability.MOMENTARY,
+                isOn = null,
+                needsPermission = if (lock != null && !lock.canLockNow()) PermissionId.DEVICE_ADMIN else null,
+                unavailableReason = if (lock == null) "This device cannot lock from an app" else null,
+            )
+        }
     }
 
     override fun readAll(): Map<ControlKind, ControlState> = ControlKind.entries.associateWith(::read)
@@ -228,6 +252,13 @@ class AndroidSystemControls(
                 manager.setInterruptionFilter(if (enabled) NotificationManager.INTERRUPTION_FILTER_NONE else NotificationManager.INTERRUPTION_FILTER_ALL)
             }.isSuccess
             if (ok) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+        }
+
+        ControlKind.LOCK_SCREEN -> {
+            val lock = screenLock ?: return ControlOutcome.Unavailable("This device cannot lock from an app")
+            if (!lock.canLockNow()) return ControlOutcome.NeedsPermission(PermissionId.DEVICE_ADMIN)
+            // The screen goes off on success; a refusal is Android's answer, reported as such.
+            if (lock.lockNow()) ControlOutcome.Performed else ControlOutcome.Unavailable("Android refused to lock the screen")
         }
     }
 

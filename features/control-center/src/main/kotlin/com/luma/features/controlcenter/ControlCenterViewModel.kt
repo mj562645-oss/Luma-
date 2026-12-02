@@ -149,6 +149,18 @@ class ControlCenterViewModel(
                     notify(outcome.reason)
                     null
                 }
+                // A momentary tile never toggles; the `set` call below reports Performed.
+                ControlOutcome.Performed -> null
+            }
+            // Lock screen: the device locks and this sheet goes with it; nothing to refresh.
+            TileDecision.Perform -> when (val outcome = controls.set(kind, true)) {
+                ControlOutcome.Performed, ControlOutcome.Toggled -> null
+                is ControlOutcome.NeedsPermission -> TileDecision.RequestPermission(outcome.permission)
+                is ControlOutcome.OpenSettings -> TileDecision.OpenSettings(outcome.action)
+                is ControlOutcome.Unavailable -> {
+                    notify(outcome.reason)
+                    null
+                }
             }
             is TileDecision.RequestPermission,
             is TileDecision.OpenSettings,

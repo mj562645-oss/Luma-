@@ -50,6 +50,7 @@ include(":features:keyboard")
 include(":features:widgets")
 include(":features:gestures")
 include(":features:ambient")
+include(":features:lockscreen")
 include(":features:customization")
 
 // --- integrations ---

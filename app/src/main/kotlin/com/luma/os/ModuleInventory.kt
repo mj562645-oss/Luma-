@@ -8,6 +8,7 @@ import com.luma.features.controlcenter.ControlCenterModule
 import com.luma.features.gestures.GesturesModule
 import com.luma.features.keyboard.KeyboardModule
 import com.luma.features.launcher.LauncherModule
+import com.luma.features.lockscreen.LockScreenModule
 import com.luma.features.notifications.NotificationsModule
 import com.luma.features.widgets.WidgetsModule
 import com.luma.integrations.appwidget.AppWidgetIntegrationModule
@@ -42,7 +43,7 @@ object ModuleInventory {
         implemented("features:onboarding", 1, "First-run flow")
         implemented("features:home", 1, "Glass Playground and capability readout")
         implemented("features:customization", 1, "About and module inventory")
-        implemented("integrations:android", 1, "System intents, app compatibility scanner, foreground-app tracker, app catalog and launcher, HOME role, quick settings (SystemControls), action dispatcher, battery status")
+        implemented("integrations:android", 1, "System intents, app compatibility scanner, foreground-app tracker, app catalog and launcher, HOME role, quick settings (SystemControls), action dispatcher, battery status, lock-screen boundary (ScreenLock, device-admin receiver with force-lock only)")
         implemented("core:database", 1, "Room database, 14 entities, DAOs, migration planner (schema v2), home layout / control tiles / gesture bindings / notification preferences / widget configurations repositories, rendering schedule")
         implemented("core:glass-layer", 3, "Glass Layer contracts and policies: overlay visibility, material, polling, foreground reducer")
         implemented(AppGlassModule)
@@ -54,6 +55,7 @@ object ModuleInventory {
         implemented(ControlCenterModule)
         implemented(GesturesModule)
         implemented(AmbientModule)
+        implemented(LockScreenModule)
         implemented(NotificationsModule)
         implemented(KeyboardModule)
         implemented(WidgetsModule)

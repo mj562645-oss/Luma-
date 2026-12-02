@@ -1,5 +1,7 @@
 package com.luma.os.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,11 +43,14 @@ import com.luma.core.preferences.LumaSettings
 import com.luma.core.preferences.ThemeMode
 import com.luma.core.theme.LumaTheme
 import com.luma.features.customization.AboutScreen
+import com.luma.features.lockscreen.LockScreenScreen
 import com.luma.features.appglass.AppGlassScreen
 import com.luma.features.home.HomeScreen
 import com.luma.features.onboarding.OnboardingScreen
 import com.luma.core.glass.layer.InstalledAppInfo
+import com.luma.integrations.android.ScreenLock
 import com.luma.integrations.android.SystemIntents
+import com.luma.integrations.android.securitySettingsIntent
 import com.luma.os.BuildConfig
 import com.luma.core.common.log.LumaLog
 import com.luma.os.LumaGraph
@@ -55,7 +60,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class Destination {
-    HOME, APP_GLASS, ABOUT, SETTINGS, GESTURES, KEYBOARD;
+    HOME, APP_GLASS, ABOUT, SETTINGS, GESTURES, KEYBOARD, LOCK_SCREEN;
 
     companion object {
         /** The tab an in-app settings destination opens; `null` for activities and sheets. */
@@ -65,6 +70,7 @@ private enum class Destination {
             SettingsDestination.GESTURES -> GESTURES
             SettingsDestination.KEYBOARD -> KEYBOARD
             SettingsDestination.LUMA_SETTINGS -> SETTINGS
+            SettingsDestination.LOCK_SCREEN -> LOCK_SCREEN
             else -> null
         }
     }
@@ -92,6 +98,12 @@ private fun settingsEntries(): List<SettingsEntry> = listOf(
         caveat = "Android does not let an app draw with the screen off; this is not an always-on display.",
     ),
     SettingsEntry(SettingsDestination.GESTURES, "Gestures", "What a swipe down or double-tap on Luma's Home does"),
+    SettingsEntry(
+        SettingsDestination.LOCK_SCREEN,
+        "Lock screen",
+        "Lock now (device admin), the Ambient clock over the lock screen, and whether a screen lock is set",
+        caveat = "No app can replace Android's lock screen; Luma offers what Android allows and says so.",
+    ),
     SettingsEntry(
         SettingsDestination.KEYBOARD,
         "Keyboard",
@@ -270,6 +282,18 @@ private fun MainShell(
             permissionStates = LumaGraph.permissions.checkAll()
         }
     }
+    // Special accesses (overlay, usage, device admin…) change only in system Settings; the
+    // list is re-read whenever Luma comes back to the front while this tab is selected.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, selected) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && selected == Destination.APP_GLASS) {
+                permissionStates = LumaGraph.permissions.checkAll()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -352,6 +376,46 @@ private fun MainShell(
                     },
                     onBack = { selected = Destination.HOME },
                 )
+
+                Destination.LOCK_SCREEN -> {
+                    val lockScreen: com.luma.features.lockscreen.LockScreenViewModel = viewModel(
+                        factory = LumaGraph.lockScreenViewModelFactory(),
+                    )
+                    val lockState by lockScreen.state.collectAsStateWithLifecycle()
+                    val screenLock: ScreenLock = LumaGraph.screenLock
+                    // Both system screens are launched for a result so the device is re-read on return —
+                    // "granted" is never assumed from the user having been there.
+                    val adminLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                        lockScreen.refresh()
+                        if (!screenLock.canLockNow()) lockScreen.notify("Device admin was not granted — Lock now stays unavailable")
+                    }
+                    val securityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                        lockScreen.refresh()
+                    }
+                    LaunchedEffect(Unit) { lockScreen.refresh() }
+                    LockScreenScreen(
+                        state = lockState,
+                        onToggleShowOverLock = { lockScreen.setShowOverLock(!lockState.showOverLock) },
+                        onOpenSecuritySettings = {
+                            val intent = securitySettingsIntent(LumaGraph.appContext)
+                            if (intent == null) {
+                                lockScreen.notify("This device has no security settings screen")
+                            } else {
+                                securityLauncher.launch(intent)
+                            }
+                        },
+                        onActivateDeviceAdmin = {
+                            val intent = screenLock.adminSetupIntent()
+                            if (intent == null) {
+                                lockScreen.notify("This device has no device admin screen")
+                            } else {
+                                adminLauncher.launch(intent)
+                            }
+                        },
+                        onBack = { selected = Destination.SETTINGS },
+                    )
+                    NoticeHost(text = lockState.notice, onConsume = lockScreen::consumeNotice)
+                }
 
                 Destination.GESTURES -> {
                     val gestures: com.luma.features.gestures.GesturesViewModel = viewModel(

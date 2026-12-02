@@ -28,5 +28,6 @@ object GesturesModule : LumaModuleDescriptor {
         "Swipe-down and double-tap recognition on Home (reported by the launcher)",
         "Dispatch through the allowlisted action dispatcher",
         "Permission-aware gating: a bound target that needs a permission refuses until granted",
+        "Lock screen target (Phase 10): locks through the allowlisted LockScreen action, only while Luma is a device admin",
     )
 }

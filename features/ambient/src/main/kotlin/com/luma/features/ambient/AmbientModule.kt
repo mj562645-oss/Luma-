@@ -28,5 +28,6 @@ object AmbientModule : LumaModuleDescriptor {
         "Battery summary and keep-screen-on state",
         "Low-power rendering budget: no glass scene, no blur, no animation",
         "Two backgrounds (plain black, static dim gradient), persisted (settings v5)",
+        "Show over Android's lock screen while open (Phase 10, settings v8; Android 8.1+) — the keyguard itself stays the system's",
     )
 }

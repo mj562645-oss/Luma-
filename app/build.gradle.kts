@@ -83,6 +83,7 @@ dependencies {
     implementation(project(":features:widgets"))
     implementation(project(":features:gestures"))
     implementation(project(":features:ambient"))
+    implementation(project(":features:lockscreen"))
     implementation(project(":integrations:notifications"))
     implementation(project(":integrations:overlay"))
     implementation(project(":integrations:media"))

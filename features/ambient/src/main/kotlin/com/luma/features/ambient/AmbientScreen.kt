@@ -33,12 +33,18 @@ import com.luma.core.preferences.AmbientBackground
  * It is for a device lying on a desk or charging, where the user wants the time at a
  * glance. "Keep screen on" sets a window flag while this screen is visible; it is a
  * choice the user makes here, not a wake lock Luma holds in the background.
+ *
+ * Phase 10: "Over lock screen" keeps this screen visible on top of Android's keyguard
+ * (8.1+) while it is open — the keyguard itself stays the system's, and unlocking stays
+ * Android's own step. The activity applies the flag; the screen only shows the choice.
  */
 @Composable
 fun AmbientScreen(
     state: AmbientUiState,
     onToggleKeepScreenOn: () -> Unit,
     onCycleBackground: () -> Unit,
+    onToggleShowOverLock: () -> Unit = {},
+    canShowOverLock: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -119,6 +125,12 @@ fun AmbientScreen(
                 label = "Background: ${if (state.background == AmbientBackground.PLAIN) "black" else "dim gradient"}",
                 onClick = onCycleBackground,
             )
+            if (canShowOverLock) {
+                AmbientPill(
+                    label = if (state.showOverLock) "Over lock screen: yes" else "Over lock screen: no",
+                    onClick = onToggleShowOverLock,
+                )
+            }
         }
     }
 }

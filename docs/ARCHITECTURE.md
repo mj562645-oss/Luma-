@@ -131,13 +131,20 @@ database and the launcher's pure ops speak the same language.
 `LumaSettings` is one aggregate document. `LumaSettingsMapper` is the only code that knows
 the DataStore keys, and it degrades instead of throwing: unknown enum names fall back to
 defaults, glass dials are clamped, and a future schema version is not misread as current.
-Schema v4 (Phase 4) adds `appearance.launcherWallpaper` (`LUMA` | `SYSTEM`, additive).
+Schema v4 (Phase 4) adds `appearance.launcherWallpaper` (`LUMA` | `SYSTEM`, additive);
+v8 (Phase 10) adds `ambient.showOverLock` (additive; a v7 document reads as off).
 
 ### `core:permissions`
 `PermissionId` enumerates every permission Luma may ask for, each with its grant mechanism
 (`RUNTIME` dialog vs `SPECIAL_SETTINGS` screen), title and rationale. `PermissionStatus`
 distinguishes `DENIED` from `UNAVAILABLE` — the latter means the UI must not offer a
 control that cannot work. There is no accessibility entry, by design.
+
+Phase 10 adds `DEVICE_ADMIN` (`SPECIAL_SETTINGS`, screen `ACTION_ADD_DEVICE_ADMIN`): the
+only thing Android lets an app do about the lock screen. The checker is handed the admin
+`ComponentName` by the composition root (`LumaGraph`) because the receiver class lives in
+`:integrations:android`; `null` reads as not granted. `BIND_DEVICE_ADMIN` is never
+requested — it is the permission that guards the receiver, and only the system holds it.
 
 ### `core:security`
 `AndroidKeystoreSecretStore` (AES-256-GCM, key never leaves the Keystore) and
@@ -146,7 +153,9 @@ control that cannot work. There is no accessibility entry, by design.
 ### `core:actions`
 `LumaAction` is a sealed interface — the allowlist. `ActionPolicy` assigns a sensitivity
 to every action and refuses sensitive ones without an explicit confirmation, so the rule
-is enforced in one place for every entry point (UI, assistant, future widgets).
+is enforced in one place for every entry point (UI, assistant, future widgets). Phase 10
+adds `LockScreen` (no payload, `NORMAL`: locking harms nothing, and a gesture must be able
+to fire it); the dispatcher refuses honestly while Luma is not an active device admin.
 
 ### `features:launcher`
 Luma's home screen (Phase 4; folders in Phase 8). `model/` is pure and unit-tested:
@@ -180,6 +189,18 @@ itself excluded, read on IO), `AndroidAppLauncher` (`getLaunchIntentForPackage` 
 never throws) and `HomeRoleChecker` / `AndroidHomeRole` (`RoleManager` on Android 10+,
 HOME-intent resolution before). Reads only public package data and usage event types +
 package names.
+
+Phase 10 adds the lock-screen boundary: `ScreenLock` / `AndroidScreenLock`
+(`KeyguardManager.isDeviceSecure`, `DevicePolicyManager.isAdminActive` + `lockNow()`,
+the admin setup intent, `canShowOverLockScreen()` = Android 8.1+), `LumaDeviceAdmin`
+(the receiver `ComponentName` and the `ACTION_ADD_DEVICE_ADMIN` intent with the
+`EXTRA_DEVICE_ADMIN` / `EXTRA_ADD_EXPLANATION` extras), `LumaDeviceAdminReceiver`
+(declared in this module's manifest with `BIND_DEVICE_ADMIN` and the
+`luma_device_admin` policy file — `force-lock` only; callbacks log, nothing more) and
+`securitySettingsIntent()`. `SystemControls` gains `ControlKind.LOCK_SCREEN`, a
+`MOMENTARY` capability and a `Performed` outcome (a button, not a switch), and
+`SystemIntents.permissionScreenIntent` returns the grant screen as an intent so hosts can
+launch it for a result and re-read the device on return.
 
 ### `integrations:overlay`
 The Glass Layer's Android side. `FloatingControlsWindow` owns the single
@@ -232,18 +253,19 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
 | `features:control-center` | Quick tiles, brightness / volume sliders, media card; policy for which controls are real toggles vs. system panels | `core:*`, `integrations:android`, `integrations:media` |
-| `features:gestures` | Gesture → target catalog, binding persistence, permission-aware routing | `core:*`, `integrations:android` |
-| `features:ambient` | Clock formatting, minute tick, battery summary, background choice | `core:*`, `integrations:android` |
+| `features:gestures` | Gesture → target catalog (incl. Phase 10's "Lock screen", gated on `DEVICE_ADMIN`), binding persistence, permission-aware routing | `core:*`, `integrations:android` |
+| `features:ambient` | Clock formatting, minute tick, battery summary, background choice, "over lock screen" pill (Phase 10; the activity applies `setShowWhenLocked`) | `core:*`, `integrations:android` |
 | `features:notifications` | Grouping by app, per-app show-in-Luma, history, authorisation card | `core:*`, `integrations:notifications` |
 | `features:keyboard` | `InputMethodService` host, Compose key layouts, `KeyboardController` (pure), learned-word suggestions | `core:common`, `core:preferences` |
 | `features:widgets` | Clock / Calendar / Battery / Media widgets, per-page placement, `WidgetsViewModel` (reads only while Home is resumed); a `hosted` slot in the strip and a "From other apps" section in the picker for widgets hosted through `integrations:appwidget` (Phase 9) | `core:*`, `integrations:android`, `integrations:media`, `integrations:appwidget` |
+| `features:lockscreen` (Phase 10) | The Lock screen page: screen-lock status, Lock now / device-admin status, the "Ambient over lock screen" switch (settings v8); states what is impossible (no lock-screen replacement, no lock-screen notifications, no always-on display). `LockScreenViewModel` takes the settings flow, the write and a status reader as parameters — no Context, no repository | `core:*`, `integrations:android` |
 
 | Integration module | Responsibility |
 | --- | --- |
 | `integrations:notifications` | `NotificationListenerService` + `NotificationFeed` (process-wide `StateFlow`, PendingIntents kept inside), snapshot mapping |
 | `integrations:media` | `MediaSessionController` over `MediaSessionManager`; visible only with notification access |
 | `integrations:alarms` | `AlarmClockIntents` (alarm/timer/show → clock app), `ExactAlarmAccess` + pure `ExactAlarmPolicy`, `AndroidActionScheduler` → non-exported `ScheduledActionReceiver` → `ScheduledActionHandler` (installed by the app with the `ActionDispatcher`), `RenderingSchedulePlanner` (pure), `ScheduleCoordinator` |
-| `integrations:android` (extended) | `SystemControls` (quick settings), `BatteryStatus`, `CalendarReader` (`CalendarContract.Instances`, read-only, empty without READ_CALENDAR), `AndroidActionDispatcher`, `GestureRouter` collaborators |
+| `integrations:android` (extended) | `SystemControls` (quick settings; Phase 10 adds the momentary `LOCK_SCREEN` tile), `ScreenLock` + `LumaDeviceAdmin` + `LumaDeviceAdminReceiver` (Phase 10), `BatteryStatus`, `CalendarReader` (`CalendarContract.Instances`, read-only, empty without READ_CALENDAR), `AndroidActionDispatcher`, `GestureRouter` collaborators |
 | `integrations:appwidget` (Phase 9) | `AppWidgetHosting` boundary + `AndroidAppWidgetHosting` over a real `AppWidgetHost`: offers (`getInstalledProviders`, `<queries>` APPWIDGET_UPDATE), allocate / `bindAppWidgetIdIfAllowed` → else `ACTION_APPWIDGET_BIND` for the system dialog, `ACTION_APPWIDGET_CONFIGURE` when the widget has a setup screen, `HostedAppWidgetView` (long-press reaches the host), size options, listening only while Home is resumed; pure `HostedWidgetOptions` codec, `HostedWidgetSizing` (provider px → dp), `AppWidgetOffers.group` |
 
 `features:launcher` exposes two slots the app fills — `widgetStrip(page)` (composed above the pager; its measured height is subtracted from the grid's row count, and `HomeLayoutOps.fitPages` reflows apps onto later pages so nothing is hidden) and `onOpenWidgets(page)` (long-press menu → picker). The launcher never depends on `features:widgets`.
@@ -252,13 +274,16 @@ app catalog, the app launcher, the HOME-role reader and the `DispatcherProvider`
 
 Timed actions (`integrations:alarms`, Phase 6): only the closed `ScheduledAction` set (`SetRenderingProfile`, `OpenSettings`) can be armed; it is encoded to intent primitives by `ScheduledActionCodec`, fired by a non-exported receiver, and dispatched through the same `ActionDispatcher`/`ActionPolicy` as a tap. `ScheduleCoordinator` re-arms from the settings flow (and the app calls `LumaGraph.refreshSchedules()` on resume, after a possible "Alarms & reminders" grant). No boot receiver: the schedule is re-armed whenever the process starts.
 
-Settings schema v5 added `ambient.*`; v6 added `keyboard.*`; v7 added `schedule.*` (rendering schedule, off by default) (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
+Settings schema v5 added `ambient.*`; v6 added `keyboard.*`; v7 added `schedule.*` (rendering schedule, off by default); v8 added `ambient.showOverLock` (Phase 10, off by default) (height, haptics, sound, learn-words, clipboard key — all additive, missing keys read as defaults, learning off by default).
 
 The IME composes into a window with no Activity. Like the overlay in Phase 3 it installs its own `LifecycleOwner`/`SavedStateRegistryOwner` (`KeyboardHost`), and it reads settings through a `KeyboardSettingsSource` that the app's composition root installs at startup (`LumaGraph`); the DataStore file is process-wide, so app and IME see the same document.
 
 ### Luma Assistant (Phase 6.2)
 
 The assistant APK is an *executor*: Luma OS binds it (same-signature permission + bind-time certificate check) and sends typed, allowlisted `AssistantRequest`s. A typed line is an `ASSISTANT_QUERY` whose `queryText` the assistant parses with `AssistantGrammar` (pure, verb-anchored, unit-tested) into a `ParsedCommand`; `AssistantExecutor` performs it through public Android APIs or refuses with a reason. Its capability set is only what it can do from its own process (flashlight, alarm, system settings, dial, launch app) — rendering profile, app glass and media stay with Luma OS and are reported `UNSUPPORTED`. Sensitive outcomes (a call) come back `REQUIRES_CONFIRMATION`; Luma OS shows the question and re-sends with `confirmed = true` only after the user accepts. `AssistantConnection.execute` correlates replies by request id (`CompletableDeferred`, bounded timeout; no reply → failure, never a guess). The dispatcher's `AssistantQuery` goes through `AssistantQueryHandler`, so gestures and the Playground card share one path.
+
+### Phase 10 — lock screen boundary
+An ordinary app cannot replace the keyguard, so the boundary is drawn honestly: `features:lockscreen` states it and offers only what the platform allows. `LumaGraph` creates `screenLock = AndroidScreenLock(appContext)`, hands `LumaDeviceAdmin.component(appContext)` to `AndroidPermissionChecker` (so `PermissionId.DEVICE_ADMIN` means "our receiver is active") and `screenLock` to `AndroidSystemControls` (the Lock tile) and `AndroidActionDispatcher` (the `LockScreen` action behind the gesture target). Every surface reads the device when shown — the Control Center re-reads after any grant screen returns (launched for a result), the Lock screen page re-reads on resume and after its two system screens, the permissions tab re-reads on resume — and "granted" is never inferred from the user having visited a screen. `AmbientActivity` applies `setShowWhenLocked` from `ambient.showOverLock` (8.1+) while it is composed and clears it on dispose. No service, receiver logic or background work is involved beyond the system's device-admin callbacks, which only log.
 
 ### Phase 7 — OEM guidance
 `LumaGraph.oemGuidance` (`OemGuidance(appContext)`) is created next to `oem`; `LumaRoot` passes `limitations()`, `availableTargets(fix)` and `open(fix)` into `AppGlassScreen` as three optional parameters, so the feature module never holds a `Context`. The module inventory lists `:integrations:oem` as implemented and `:integrations:system-ui` as `implemented = false` with the reason ("privileged boundary; not on this APK's classpath").

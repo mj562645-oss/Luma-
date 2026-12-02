@@ -90,6 +90,12 @@ data class AmbientSettings(
      * nothing once the screen is off).
      */
     val keepScreenOn: Boolean = false,
+    /**
+     * Phase 10 (schema v8). Keep the Ambient clock visible on top of Android's lock
+     * screen (`Activity.setShowWhenLocked`, Android 8.1+) for as long as this screen is
+     * open. The keyguard stays the system's: unlocking is still Android's own step.
+     */
+    val showOverLock: Boolean = false,
 )
 
 /**
@@ -164,8 +170,9 @@ data class LumaSettings(
          *  - 6: adds the `keyboard.*` block (additive; a v5 document reads as defaults,
          *    learning off).
          *  - 7: adds the `schedule.*` block (additive; a v6 document reads as disabled).
+         *  - 8: adds `ambient.showOverLock` (additive; a v7 document reads as off).
          */
-        const val CURRENT_SCHEMA_VERSION = 7
+        const val CURRENT_SCHEMA_VERSION = 8
         /** Bumped when the onboarding copy changes enough to re-show it. */
         const val ONBOARDING_VERSION = 1
     }

@@ -309,6 +309,22 @@ class LumaSettingsMapperTest {
     }
 
     @Test
+    fun `a v7 document keeps the ambient clock off the lock screen and v8 round trips`() {
+        // v7 predates `ambient.showOverLock`; the key is simply absent, and absent means off.
+        val v7 = documentWithout(LumaSettingsKeys.AMBIENT_SHOW_OVER_LOCK)
+        assertFalse(LumaSettingsMapper.fromPreferences(v7).ambient.showOverLock)
+
+        val stored = LumaSettingsMapper.toPreferences(
+            LumaSettings(ambient = AmbientSettings(background = AmbientBackground.PLAIN, keepScreenOn = false, showOverLock = true)),
+        )
+        assertTrue(stored[LumaSettingsKeys.AMBIENT_SHOW_OVER_LOCK] == true)
+        val restored = LumaSettingsMapper.fromPreferences(stored)
+        assertTrue(restored.ambient.showOverLock)
+        assertEquals(8, LumaSettings.CURRENT_SCHEMA_VERSION)
+        assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
+    }
+
+    @Test
     fun `a v5 document reads keyboard defaults and v6 clamps the height`() {
         val v5 = documentWithout(
             LumaSettingsKeys.KEYBOARD_HEIGHT_DP,
