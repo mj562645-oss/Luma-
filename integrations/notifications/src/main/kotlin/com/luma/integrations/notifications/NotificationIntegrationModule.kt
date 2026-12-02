@@ -3,20 +3,16 @@ package com.luma.integrations.notifications
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Notifications**.
+ * Luma OS module — **Notification integration** (Phase 5).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * The `NotificationListenerService` host (`LumaNotificationListener`), bound by Android
+only once the user has granted notification access, and `NotificationFeed`, the
+process-wide holder that maps `StatusBarNotification`s into Luma's own model (what the
+shade shows: app, time, title, text, action titles) and keeps the PendingIntents behind
+the module boundary. No wake lock, no polling, nothing leaves the device.
  *
- * Planned responsibilities (Phase 5):
- *
- *  - NotificationListenerService host
- *  - Listener authorisation state
- *  - Snapshot mapping
- *
- * Dependencies flow inward only: this module may depend on `:core:*` but never on
- * another feature module. See docs/ARCHITECTURE.md.
+ * Dependencies flow inward only: this module may depend on `:core:*` and
+ * `:integrations:*` but never on another feature module. See docs/ARCHITECTURE.md.
  */
 object NotificationIntegrationModule : LumaModuleDescriptor {
 
@@ -28,8 +24,8 @@ object NotificationIntegrationModule : LumaModuleDescriptor {
 
     /** Human readable responsibilities, surfaced in Settings → About → Modules. */
     override val responsibilities: List<String> = listOf(
-        "NotificationListenerService host",
+        "NotificationListenerService host (user-enabled via system Settings)",
         "Listener authorisation state",
-        "Snapshot mapping",
+        "Snapshot mapping + bounded history; open/dismiss through the system",
     )
 }

@@ -48,4 +48,5 @@ dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":core:database"))
     implementation(project(":integrations:android"))
+    implementation(project(":integrations:media"))
 }

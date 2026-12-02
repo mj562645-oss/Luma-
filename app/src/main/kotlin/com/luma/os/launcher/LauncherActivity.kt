@@ -42,6 +42,7 @@ import com.luma.integrations.android.SystemIntents
 import com.luma.os.InAppSurface
 import com.luma.os.LumaGraph
 import com.luma.os.ui.ControlCenterHost
+import com.luma.os.ui.NotificationsHost
 import com.luma.os.ui.NoticeHost
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -89,12 +90,17 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             var controlCenterVisible by remember { mutableStateOf(false) }
+            var notificationsVisible by remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
             // Only the surface actually in front answers a sheet request.
             LaunchedEffect(lifecycleOwner) {
                 lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     graph.inAppRouter.sheetRequests.collect { destination ->
-                        if (destination == SettingsDestination.CONTROL_CENTER) controlCenterVisible = true
+                        when (destination) {
+                            SettingsDestination.CONTROL_CENTER -> controlCenterVisible = true
+                            SettingsDestination.NOTIFICATIONS -> notificationsVisible = true
+                            else -> Unit
+                        }
                     }
                 }
             }
@@ -140,6 +146,7 @@ class LauncherActivity : ComponentActivity() {
                 }
             }
             ControlCenterHost(visible = controlCenterVisible, onDismiss = { controlCenterVisible = false })
+            NotificationsHost(visible = notificationsVisible, onDismiss = { notificationsVisible = false })
             NoticeHost(text = notice, onConsume = { notice = null })
             }
         }

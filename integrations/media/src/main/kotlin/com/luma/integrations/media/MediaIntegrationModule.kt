@@ -3,20 +3,16 @@ package com.luma.integrations.media
 import com.luma.core.common.module.LumaModuleDescriptor
 
 /**
- * Scaffolded Luma OS module — **Media**.
+ * Luma OS module — **Media integration** (Phase 5).
  *
- * This module is part of the Phase 1 foundation: the Gradle wiring, namespace and
- * public surface are in place so later phases can grow real features without
- * restructuring the build. It intentionally contains no functional code yet.
+ * Other apps' media sessions through `MediaSessionManager` — visible to Luma only while
+it is an enabled notification listener (the same grant the Notifications feature needs).
+Now-playing metadata, playback state and transport controls (play/pause/next/previous)
+for the Control Center's media card and the `MediaCommand` action. Output routing is left
+to the system; Luma does not claim to switch devices.
  *
- * Planned responsibilities (Phase 5):
- *
- *  - MediaSession transport controls
- *  - Now-playing metadata
- *  - Route-aware output
- *
- * Dependencies flow inward only: this module may depend on `:core:*` but never on
- * another feature module. See docs/ARCHITECTURE.md.
+ * Dependencies flow inward only: this module may depend on `:core:*` and
+ * `:integrations:*` but never on another feature module. See docs/ARCHITECTURE.md.
  */
 object MediaIntegrationModule : LumaModuleDescriptor {
 
@@ -30,6 +26,6 @@ object MediaIntegrationModule : LumaModuleDescriptor {
     override val responsibilities: List<String> = listOf(
         "MediaSession transport controls",
         "Now-playing metadata",
-        "Route-aware output",
+        "Observed only while a Luma surface is showing; "route-aware output" is not attempted",
     )
 }

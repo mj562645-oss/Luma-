@@ -189,6 +189,58 @@ object ControlIcons {
         }
     }
 
+    val Play: ImageVector by lazy {
+        filled("Play") {
+            moveTo(8f, 5f)
+            verticalLineTo(19f)
+            lineTo(19f, 12f)
+            close()
+        }
+    }
+
+    val Pause: ImageVector by lazy {
+        filled("Pause") {
+            moveTo(7f, 5f)
+            horizontalLineTo(10f)
+            verticalLineTo(19f)
+            horizontalLineTo(7f)
+            close()
+            moveTo(14f, 5f)
+            horizontalLineTo(17f)
+            verticalLineTo(19f)
+            horizontalLineTo(14f)
+            close()
+        }
+    }
+
+    val Next: ImageVector by lazy {
+        filled("Next") {
+            moveTo(7f, 5f)
+            verticalLineTo(19f)
+            lineTo(16f, 12f)
+            close()
+            moveTo(17f, 5f)
+            horizontalLineTo(19f)
+            verticalLineTo(19f)
+            horizontalLineTo(17f)
+            close()
+        }
+    }
+
+    val Previous: ImageVector by lazy {
+        filled("Previous") {
+            moveTo(17f, 5f)
+            verticalLineTo(19f)
+            lineTo(8f, 12f)
+            close()
+            moveTo(5f, 5f)
+            horizontalLineTo(7f)
+            verticalLineTo(19f)
+            horizontalLineTo(5f)
+            close()
+        }
+    }
+
     fun forKind(kind: ControlKind): ImageVector = when (kind) {
         ControlKind.WIFI -> Wifi
         ControlKind.BLUETOOTH -> Bluetooth

@@ -8,12 +8,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.repeatOnLifecycle
 import com.luma.core.actions.SettingsDestination
 import com.luma.os.ui.ControlCenterHost
+import com.luma.os.ui.NotificationsHost
 import com.luma.os.ui.LumaRoot
 
 /**
@@ -40,18 +42,24 @@ class MainActivity : ComponentActivity() {
         requestedRoute.value = destinationFrom(intent)
         setContent {
             var controlCenterVisible by androidx.compose.runtime.remember { mutableStateOf(false) }
+            var notificationsVisible by remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
             // Only the surface actually in front answers a sheet request.
             LaunchedEffect(lifecycleOwner) {
                 lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     LumaGraph.inAppRouter.sheetRequests.collect { destination ->
-                        if (destination == SettingsDestination.CONTROL_CENTER) controlCenterVisible = true
+                        when (destination) {
+                            SettingsDestination.CONTROL_CENTER -> controlCenterVisible = true
+                            SettingsDestination.NOTIFICATIONS -> notificationsVisible = true
+                            else -> Unit
+                        }
                     }
                 }
             }
             Box {
                 LumaRoot(initialDestination = requestedRoute.value)
                 ControlCenterHost(visible = controlCenterVisible, onDismiss = { controlCenterVisible = false })
+            NotificationsHost(visible = notificationsVisible, onDismiss = { notificationsVisible = false })
             }
         }
     }

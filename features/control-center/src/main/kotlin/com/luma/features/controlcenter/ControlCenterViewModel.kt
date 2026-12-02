@@ -15,6 +15,8 @@ import com.luma.integrations.android.ControlKind
 import com.luma.integrations.android.ControlOutcome
 import com.luma.integrations.android.ControlState
 import com.luma.integrations.android.SystemControls
+import com.luma.integrations.media.MediaSessionController
+import com.luma.integrations.media.NowPlaying
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -41,6 +43,8 @@ data class ControlCenterUiState(
     /** Manage mode: every tile shows a show/hide switch. */
     val managing: Boolean = false,
     val notice: String? = null,
+    /** The current media session; `null` when nothing is playing or Luma may not see it. */
+    val nowPlaying: NowPlaying? = null,
 ) {
     val visibleTiles: List<TileUi> get() = tiles.filter { it.enabled }
     val collapsed: Boolean get() = !expanded && visibleTiles.size > ControlTilePolicy.COLLAPSED_COUNT
@@ -57,6 +61,7 @@ class ControlCenterViewModel(
     private val controls: SystemControls,
     private val tileRepository: ControlTileRepository,
     private val dispatchers: DispatcherProvider,
+    private val media: MediaSessionController? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ControlCenterUiState())
@@ -64,6 +69,7 @@ class ControlCenterViewModel(
 
     private var latestStates: Map<ControlKind, ControlState> = emptyMap()
     private var arrangement: List<ControlTileConfig> = emptyList()
+    private var mediaListener: (() -> Unit)? = null
 
     init {
         viewModelScope.launch {
@@ -73,6 +79,37 @@ class ControlCenterViewModel(
             }
         }
         refresh()
+    }
+
+    /**
+     * Starts observing the media session while the sheet is shown and stops when it is
+     * not — nothing is observed at idle. Safe to call repeatedly; paired with [hide].
+     */
+    fun show() {
+        refresh()
+        val controller = media ?: return
+        if (mediaListener != null) return
+        mediaListener = controller.addListener { _state.update { it.copy(nowPlaying = controller.nowPlaying()) } }
+    }
+
+    fun hide() {
+        mediaListener?.invoke()
+        mediaListener = null
+    }
+
+    fun mediaToggle() {
+        media?.toggle()
+        _state.update { it.copy(nowPlaying = media?.nowPlaying()) }
+    }
+
+    fun mediaNext() {
+        media?.next()
+        _state.update { it.copy(nowPlaying = media?.nowPlaying()) }
+    }
+
+    fun mediaPrevious() {
+        media?.previous()
+        _state.update { it.copy(nowPlaying = media?.nowPlaying()) }
     }
 
     /** Re-reads every control. Cheap; call when the sheet opens and after every change. */
@@ -182,8 +219,9 @@ class ControlCenterViewModel(
             controls: SystemControls,
             tileRepository: ControlTileRepository,
             dispatchers: DispatcherProvider,
+            media: MediaSessionController?,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ControlCenterViewModel(controls, tileRepository, dispatchers) }
+            initializer { ControlCenterViewModel(controls, tileRepository, dispatchers, media) }
         }
     }
 }

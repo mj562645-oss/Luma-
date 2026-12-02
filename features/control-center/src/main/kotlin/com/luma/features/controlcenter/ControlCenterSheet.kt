@@ -23,12 +23,14 @@ import androidx.compose.ui.unit.dp
 import com.luma.core.design.LumaShapes
 import com.luma.core.design.LumaSpacing
 import com.luma.core.glass.GlassBottomSheet
+import com.luma.core.glass.GlassCard
 import com.luma.core.glass.GlassButton
 import com.luma.core.glass.GlassSlider
 import com.luma.core.glass.GlassSurface
 import com.luma.core.glass.LocalGlassMaterial
 import com.luma.features.controlcenter.model.ControlTilePolicy
 import com.luma.integrations.android.ControlKind
+import com.luma.integrations.media.NowPlaying
 
 /**
  * Luma's Control Center: quick-setting tiles, brightness and media volume.
@@ -50,6 +52,10 @@ fun ControlCenterSheet(
     onTileEnabled: (ControlKind, Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    media: NowPlaying? = null,
+    onMediaToggle: () -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onMediaPrevious: () -> Unit = {},
 ) {
     GlassBottomSheet(visible = visible, onDismissRequest = onDismiss, modifier = modifier) {
         Row(
@@ -98,6 +104,11 @@ fun ControlCenterSheet(
                 Spacer(Modifier.width(LumaSpacing.xs))
                 Text(text = if (state.expanded) "Fewer tiles" else "More tiles", style = MaterialTheme.typography.labelLarge)
             }
+            Spacer(Modifier.height(LumaSpacing.sm))
+        }
+
+        if (media != null) {
+            MediaCard(media = media!!, onToggle = onMediaToggle, onNext = onMediaNext, onPrevious = onMediaPrevious)
             Spacer(Modifier.height(LumaSpacing.sm))
         }
 
@@ -153,6 +164,45 @@ private fun ControlTileView(tile: TileUi, managing: Boolean, onTap: () -> Unit, 
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+/** What is playing, with transport buttons — only when a session is visible (needs notification access). */
+@Composable
+private fun MediaCard(media: NowPlaying, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit) {
+    val material = LocalGlassMaterial.current
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = LumaSpacing.lg)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = media.title ?: media.packageName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = material.contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOfNotNull(media.artist, media.album).joinToString(" · ").ifBlank { "Unknown app" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = material.mutedContentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            androidx.compose.material3.IconButton(onClick = onPrevious) {
+                Icon(imageVector = ControlIcons.Previous, contentDescription = "Previous", tint = material.contentColor)
+            }
+            androidx.compose.material3.IconButton(onClick = onToggle) {
+                Icon(
+                    imageVector = if (media.isPlaying) ControlIcons.Pause else ControlIcons.Play,
+                    contentDescription = if (media.isPlaying) "Pause" else "Play",
+                    tint = material.accentColor,
+                )
+            }
+            androidx.compose.material3.IconButton(onClick = onNext) {
+                Icon(imageVector = ControlIcons.Next, contentDescription = "Next", tint = material.contentColor)
+            }
         }
     }
 }

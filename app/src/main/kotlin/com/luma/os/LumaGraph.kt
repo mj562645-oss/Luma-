@@ -21,10 +21,18 @@ import com.luma.core.permissions.PermissionChecker
 import com.luma.core.preferences.DataStoreLumaSettingsRepository
 import com.luma.core.preferences.LumaSettingsRepository
 import com.luma.core.actions.ActionDispatcher
+import com.luma.core.actions.ActionResult
+import com.luma.core.actions.MediaCommandKind
 import com.luma.core.database.controlcenter.ControlTileRepository
 import com.luma.core.database.controlcenter.RoomControlTileRepository
 import com.luma.core.database.gestures.GestureBindingRepository
 import com.luma.core.database.gestures.RoomGestureBindingRepository
+import com.luma.core.database.notifications.NotificationPreferenceRepository
+import com.luma.core.database.notifications.RoomNotificationPreferenceRepository
+import com.luma.features.notifications.NotificationsViewModel
+import com.luma.integrations.media.AndroidMediaSessionController
+import com.luma.integrations.media.MediaSessionController
+import com.luma.integrations.notifications.LumaNotificationListener
 import com.luma.features.controlcenter.ControlCenterViewModel
 import com.luma.features.gestures.GesturesViewModel
 import com.luma.features.launcher.LauncherViewModel
@@ -140,6 +148,14 @@ object LumaGraph {
     lateinit var settingsActions: SettingsActionHandler
         private set
 
+    /** Phase 5. Per-app "show in Luma" preferences for notifications. */
+    lateinit var notificationPreferences: NotificationPreferenceRepository
+        private set
+
+    /** Phase 5. Other apps' media sessions — visible only with notification access. */
+    lateinit var media: MediaSessionController
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -168,6 +184,12 @@ object LumaGraph {
             controls = AndroidSystemControls(appContext, permissions)
             controlTiles = RoomControlTileRepository(database)
             gestureBindings = RoomGestureBindingRepository(database)
+            notificationPreferences = RoomNotificationPreferenceRepository(database)
+            media = AndroidMediaSessionController(
+                context = appContext,
+                listenerComponent = android.content.ComponentName(appContext, LumaNotificationListener::class.java),
+                listenerEnabled = { LumaNotificationListener.isAuthorised(appContext) },
+            )
             inAppRouter = LumaInAppRouter(appContext)
             settingsActions = LumaSettingsActionHandler(settings)
             actionDispatcher = AndroidActionDispatcher(
@@ -175,7 +197,7 @@ object LumaGraph {
                 inApp = inAppRouter,
                 settings = settingsActions,
                 controls = controls,
-                media = null,
+                media = MediaCommandAdapter(media),
             )
             foregroundApps = AndroidForegroundAppTracker(appContext)
             glassLayer = GlassLayerCoordinator(
@@ -207,9 +229,31 @@ object LumaGraph {
         dispatchers = dispatchers,
     )
 
-    fun controlCenterViewModelFactory(): ViewModelProvider.Factory = ControlCenterViewModel.factory(controls, controlTiles, dispatchers)
+    fun controlCenterViewModelFactory(): ViewModelProvider.Factory =
+        ControlCenterViewModel.factory(controls, controlTiles, dispatchers, media)
+
+    fun notificationsViewModelFactory(): ViewModelProvider.Factory =
+        NotificationsViewModel.factory(notificationPreferences) { LumaNotificationListener.isAuthorised(appContext) }
 
     fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
 
     private const val TAG = "LumaGraph"
+}
+
+/** Transport commands for the action dispatcher, over the media session controller. */
+private class MediaCommandAdapter(private val media: MediaSessionController) : MediaCommandHandler {
+    override suspend fun command(kind: MediaCommandKind): ActionResult {
+        if (!media.available) {
+            return ActionResult.Failed("Grant notification access to let Luma see what is playing")
+        }
+        val playing = media.nowPlaying()?.isPlaying == true
+        val ok = when (kind) {
+            MediaCommandKind.PLAY -> if (playing) true else media.toggle()
+            MediaCommandKind.PAUSE -> if (playing) media.toggle() else true
+            MediaCommandKind.TOGGLE -> media.toggle()
+            MediaCommandKind.NEXT -> media.next()
+            MediaCommandKind.PREVIOUS -> media.previous()
+        }
+        return if (ok) ActionResult.Success() else ActionResult.Failed("Nothing is playing")
+    }
 }

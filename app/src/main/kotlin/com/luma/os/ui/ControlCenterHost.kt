@@ -32,8 +32,9 @@ fun ControlCenterHost(visible: Boolean, onDismiss: () -> Unit) {
         if (granted) viewModel.refresh() else viewModel.notify("Nothing changed — the permission was declined")
     }
 
+    // Media sessions are observed only while the sheet is on screen.
     LaunchedEffect(visible) {
-        if (visible) viewModel.refresh()
+        if (visible) viewModel.show() else viewModel.hide()
     }
 
     fun actOn(decision: TileDecision?) {
@@ -54,6 +55,10 @@ fun ControlCenterHost(visible: Boolean, onDismiss: () -> Unit) {
         onManaging = viewModel::setManaging,
         onTileEnabled = viewModel::setTileEnabled,
         onDismiss = onDismiss,
+        media = state.nowPlaying,
+        onMediaToggle = viewModel::mediaToggle,
+        onMediaNext = viewModel::mediaNext,
+        onMediaPrevious = viewModel::mediaPrevious,
     )
 
     NoticeHost(text = state.notice, onConsume = viewModel::consumeNotice)
