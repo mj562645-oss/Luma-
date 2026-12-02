@@ -37,7 +37,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // SavedStateRegistryOwner; Compose UI declares `androidx.savedstate` only as
+    // `implementation`, so it is declared here (same lifecycle version as above).
+    implementation(libs.androidx.lifecycle.viewmodel.savedstate)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
