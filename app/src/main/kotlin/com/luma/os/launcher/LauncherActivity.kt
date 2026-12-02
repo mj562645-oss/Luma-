@@ -168,6 +168,8 @@ class LauncherActivity : ComponentActivity() {
         // The user may have granted "Alarms & reminders" while away; re-arm so the
         // scheduled profile switch becomes exact (or stays approximate, honestly).
         LumaGraph.refreshSchedules()
+        // The assistant is bound only while a Luma screen is in front.
+        LumaGraph.assistant.connect()
         // Coming home is when installs, uninstalls and a freshly granted HOME role show up.
         viewModel.refreshApps()
         viewModel.refreshHomeRole()
@@ -178,6 +180,7 @@ class LauncherActivity : ComponentActivity() {
         if (LumaGraph.inAppRouter.surface.value == InAppSurface.LAUNCHER) {
             LumaGraph.inAppRouter.surface.value = InAppSurface.NONE
         }
+        LumaGraph.assistant.disconnect()
         super.onPause()
     }
 

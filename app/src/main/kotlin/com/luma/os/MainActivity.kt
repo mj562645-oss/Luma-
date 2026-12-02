@@ -76,12 +76,15 @@ class MainActivity : ComponentActivity() {
         // The user may have granted "Alarms & reminders" while away; re-arm so the
         // scheduled profile switch becomes exact (or stays approximate, honestly).
         LumaGraph.refreshSchedules()
+        // The assistant is bound only while a Luma screen is in front.
+        LumaGraph.assistant.connect()
     }
 
     override fun onPause() {
         if (LumaGraph.inAppRouter.surface.value == InAppSurface.MAIN) {
             LumaGraph.inAppRouter.surface.value = InAppSurface.NONE
         }
+        LumaGraph.assistant.disconnect()
         super.onPause()
     }
 

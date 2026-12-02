@@ -26,6 +26,8 @@ class AndroidActionDispatcher(
     private val settings: SettingsActionHandler,
     private val controls: SystemControls?,
     private val media: MediaCommandHandler?,
+    /** Phase 6.2: the Luma Assistant, when installed and paired; `null` → the action fails honestly. */
+    private val assistant: AssistantQueryHandler? = null,
 ) : ActionDispatcher {
 
     private val appContext: Context = context.applicationContext
@@ -64,7 +66,9 @@ class AndroidActionDispatcher(
             is LumaAction.SetFlashlight -> controls?.let { handleFlashlight(it, action.enabled) }
                 ?: ActionResult.Failed("Flashlight control is unavailable")
 
-            is LumaAction.AssistantQuery -> ActionResult.Failed("The Luma Assistant is not connected")
+            is LumaAction.AssistantQuery ->
+                assistant?.query(action.text, confirmed)
+                    ?: ActionResult.Failed("The Luma Assistant is not installed or not paired with this build")
         }
     }
 
@@ -106,6 +110,12 @@ interface InAppRouter {
 /** Applies a customisation action to the settings document. */
 interface SettingsActionHandler {
     suspend fun apply(action: LumaAction): ActionResult
+}
+
+/** Hands a typed query to the separate Luma Assistant APK and maps its reply. */
+interface AssistantQueryHandler {
+    /** [confirmed] is `true` only on a re-dispatch after the user accepted a confirmation. */
+    suspend fun query(text: String, confirmed: Boolean): ActionResult
 }
 
 /** Transport control for whatever is playing. */

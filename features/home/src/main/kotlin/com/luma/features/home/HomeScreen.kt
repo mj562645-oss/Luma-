@@ -95,6 +95,14 @@ fun HomeScreen(
     exactAlarms: ExactAlarmCapability = ExactAlarmCapability.INEXACT_ONLY,
     onScheduleChange: ((RenderingSchedule) -> Unit)? = null,
     onRequestExactAlarms: () -> Unit = {},
+    /** Phase 6.2: the assistant card; `null` hides it on a host without an assistant connection. */
+    onAskAssistant: ((String) -> Unit)? = null,
+    assistantAvailability: AssistantAvailability = AssistantAvailability.NOT_INSTALLED,
+    assistantReply: String? = null,
+    assistantConfirmation: String? = null,
+    assistantBusy: Boolean = false,
+    onAssistantConfirm: () -> Unit = {},
+    onAssistantCancel: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val material = LocalGlassMaterial.current
@@ -184,6 +192,19 @@ fun HomeScreen(
                 capabilities = capabilities,
                 onChange = onScheduleChange,
                 onRequestExactAlarms = onRequestExactAlarms,
+            )
+        }
+
+        if (onAskAssistant != null) {
+            Spacer(Modifier.height(LumaSpacing.lg))
+            AskAssistantCard(
+                availability = assistantAvailability,
+                reply = assistantReply,
+                pendingConfirmation = assistantConfirmation,
+                busy = assistantBusy,
+                onAsk = onAskAssistant,
+                onConfirm = onAssistantConfirm,
+                onCancel = onAssistantCancel,
             )
         }
 

@@ -10,12 +10,17 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Messenger
 import com.luma.assistant.contract.AssistantCapabilities
+import com.luma.assistant.contract.AssistantRequest
+import com.luma.assistant.contract.AssistantResponse
+import com.luma.assistant.contract.AssistantStatus
 import com.luma.assistant.contract.AssistantContract
 import com.luma.assistant.contract.AssistantContractCodec
 import com.luma.core.common.log.LumaLog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the Luma OS side knows about the installed Luma Assistant. */
 enum class AssistantConnectionStatus {
@@ -56,9 +61,15 @@ class AssistantConnection(private val context: Context) {
     private var serviceMessenger: Messenger? = null
     private var bound = false
 
+    /** Requests awaiting their reply, by request id. Completed on the main thread. */
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<AssistantResponse>>()
+
     private val replyHandler = Handler(Looper.getMainLooper()) { message ->
         if (message.what == AssistantContract.MSG_RESPONSE) {
-            handleResponse(message.data)
+            val data: Bundle = message.data
+            val response = AssistantContractCodec.readResponse(data)
+            val awaited = response?.requestId?.let(pending::remove)
+            if (awaited != null && response != null) awaited.complete(response) else handleResponse(data)
         }
         true
     }
@@ -123,6 +134,33 @@ class AssistantConnection(private val context: Context) {
         serviceMessenger = null
     }
 
+    /**
+     * Sends one request and waits for its reply. `null` when the assistant is not bound,
+     * the message could not be sent, or no reply arrived within [timeoutMillis] — the
+     * caller reports that as "unavailable" rather than guessing an outcome.
+     *
+     * A reply to [AssistantStatus.REQUIRES_CONFIRMATION] is final for that request: the
+     * OS side must ask the user and send the request again with `confirmed = true`.
+     */
+    suspend fun execute(request: AssistantRequest, timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS): AssistantResponse? {
+        val messenger = serviceMessenger ?: return null
+        val awaited = CompletableDeferred<AssistantResponse>()
+        pending[request.requestId] = awaited
+        val payload = AssistantContractCodec.writeRequest(request, replyMessenger)
+        val sent = runCatching {
+            messenger.send(AssistantContractCodec.message(what = AssistantContract.MSG_EXECUTE, data = payload, replyTo = replyMessenger))
+        }.isSuccess
+        if (!sent) {
+            pending.remove(request.requestId)
+            return null
+        }
+        return try {
+            withTimeoutOrNull(timeoutMillis) { awaited.await() }
+        } finally {
+            pending.remove(request.requestId)
+        }
+    }
+
     private fun queryCapabilities() {
         val messenger = serviceMessenger ?: return
         val payload = Bundle().apply {
@@ -158,5 +196,6 @@ class AssistantConnection(private val context: Context) {
 
     private companion object {
         const val TAG = "AssistantConnection"
+        const val DEFAULT_TIMEOUT_MILLIS = 4_000L
     }
 }

@@ -21,6 +21,9 @@ import com.luma.assistant.contract.AssistantStatus
 import com.luma.core.common.log.AndroidLogSink
 import com.luma.core.common.log.LumaLog
 import com.luma.core.security.PackageSignatureVerifier
+import com.luma.assistant.rules.AssistantExecutor
+import com.luma.assistant.rules.AssistantGrammar
+import com.luma.assistant.rules.Execution
 
 /**
  * The Luma Assistant bound service — the assistant side of the IPC contract.
@@ -51,16 +54,25 @@ class LumaAssistantService : Service() {
     private lateinit var signatureVerifier: PackageSignatureVerifier
 
     /**
-     * Actions this build can actually perform.
-     * Grows as phases land — the list is never padded with actions that do not work.
+     * Actions this build can actually perform from its own process (Phase 6.2).
+     * Not listed, because they need Luma OS's own state: UPDATE_APP_GLASS,
+     * SET_RENDERING_PROFILE, MEDIA_COMMAND. The list is never padded with actions that
+     * do not work.
      */
     private val capabilities = AssistantCapabilities(
         contractVersion = AssistantContract.VERSION,
         supportedActions = setOf(
             AssistantActionType.PING,
             AssistantActionType.ASSISTANT_QUERY,
+            AssistantActionType.LAUNCH_APP,
+            AssistantActionType.OPEN_SETTINGS,
+            AssistantActionType.SET_FLASHLIGHT,
+            AssistantActionType.OPEN_DIALER,
+            AssistantActionType.CREATE_ALARM,
         ),
     )
+
+    private val executor by lazy { AssistantExecutor(applicationContext) }
 
     private val handler = Handler(Looper.getMainLooper()) { message ->
         when (message.what) {
@@ -190,28 +202,41 @@ class LumaAssistantService : Service() {
     }.getOrNull()
 
     /**
-     * Performs an allowlisted action.
-     *
-     * Phase 1 implements the transport and the trust model; actions that need a
-     * privileged context are reported as [AssistantStatus.UNSUPPORTED] instead of being
-     * faked. They arrive with the assistant's own feature phases.
+     * Performs an allowlisted action. A query is parsed by the on-device grammar; a typed
+     * request is executed directly. Anything outside the capability set is reported as
+     * [AssistantStatus.UNSUPPORTED], never faked.
      */
     private fun dispatch(request: AssistantRequest): AssistantResponse = when (request.action) {
         AssistantActionType.PING ->
             AssistantResponse(requestId = request.requestId, status = AssistantStatus.OK)
 
-        AssistantActionType.ASSISTANT_QUERY ->
-            AssistantResponse(
-                requestId = request.requestId,
-                status = AssistantStatus.OK,
-                message = "Luma Assistant acknowledged the request",
-            )
+        AssistantActionType.ASSISTANT_QUERY -> {
+            val command = AssistantGrammar.parse(request.parameters.queryText.orEmpty())
+            respond(request, executor.execute(command, request.confirmed))
+        }
 
-        else -> AssistantResponse(
-            requestId = request.requestId,
-            status = AssistantStatus.UNSUPPORTED,
-            message = "${request.action.wireName} is not executable by this build yet",
-        )
+        else -> {
+            val action = request.toLumaAction()
+            if (action == null || !capabilities.supports(request.action)) {
+                AssistantResponse(
+                    requestId = request.requestId,
+                    status = AssistantStatus.UNSUPPORTED,
+                    message = "${request.action.wireName} is not executable by this build",
+                )
+            } else {
+                respond(request, executor.executeAction(action, request.confirmed))
+            }
+        }
+    }
+
+    private fun respond(request: AssistantRequest, execution: Execution): AssistantResponse {
+        val status = when (execution) {
+            is Execution.Done -> AssistantStatus.OK
+            is Execution.NeedsConfirmation -> AssistantStatus.REQUIRES_CONFIRMATION
+            is Execution.Refused -> AssistantStatus.REJECTED
+            is Execution.Failed -> AssistantStatus.FAILED
+        }
+        return AssistantResponse(requestId = request.requestId, status = status, message = execution.message)
     }
 
     private fun respond(message: android.os.Message, response: AssistantResponse) {

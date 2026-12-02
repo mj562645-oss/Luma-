@@ -33,6 +33,10 @@ import com.luma.core.database.notifications.NotificationPreferenceRepository
 import com.luma.core.database.notifications.RoomNotificationPreferenceRepository
 import com.luma.core.database.widgets.RoomWidgetConfigurationRepository
 import com.luma.core.database.widgets.WidgetConfigurationRepository
+import com.luma.assistant.contract.AssistantActionType
+import com.luma.assistant.contract.AssistantParameters
+import com.luma.assistant.contract.AssistantRequest
+import com.luma.assistant.contract.AssistantResponse
 import com.luma.features.notifications.NotificationsViewModel
 import com.luma.features.widgets.WidgetsViewModel
 import com.luma.integrations.android.AndroidCalendarReader
@@ -47,10 +51,12 @@ import java.io.File
 import com.luma.integrations.media.AndroidMediaSessionController
 import com.luma.integrations.media.MediaSessionController
 import com.luma.integrations.notifications.LumaNotificationListener
+import com.luma.os.assistant.AssistantConnection
 import com.luma.features.controlcenter.ControlCenterViewModel
 import com.luma.features.gestures.GesturesViewModel
 import com.luma.features.launcher.LauncherViewModel
 import com.luma.integrations.android.AndroidActionDispatcher
+import com.luma.integrations.android.AssistantQueryHandler
 import com.luma.integrations.android.AndroidAppCatalog
 import com.luma.integrations.android.BatteryStatus
 import com.luma.integrations.android.AndroidAppCompatibilityScanner
@@ -200,6 +206,10 @@ object LumaGraph {
     @Volatile
     private var latestSchedule: RenderingSchedule = RenderingSchedule()
 
+    /** Phase 6.2. The process-wide connection to the separate Luma Assistant APK (bound only while Luma's UI is up). */
+    lateinit var assistant: AssistantConnection
+        private set
+
     @Volatile
     private var initialised = false
 
@@ -243,12 +253,16 @@ object LumaGraph {
             )
             inAppRouter = LumaInAppRouter(appContext)
             settingsActions = LumaSettingsActionHandler(settings)
+            // Phase 6.2: the assistant connection exists for the process; binding happens
+            // only while Luma's UI is up (LumaRoot connects and disconnects).
+            assistant = AssistantConnection(appContext)
             actionDispatcher = AndroidActionDispatcher(
                 context = appContext,
                 inApp = inAppRouter,
                 settings = settingsActions,
                 controls = controls,
                 media = MediaCommandAdapter(media),
+                assistant = AssistantQueryAdapter { text, confirmed -> askAssistant(text, confirmed).toActionResult() },
             )
             foregroundApps = AndroidForegroundAppTracker(appContext)
             glassLayer = GlassLayerCoordinator(
@@ -303,6 +317,21 @@ object LumaGraph {
     fun gesturesViewModelFactory(): ViewModelProvider.Factory = GesturesViewModel.factory(gestureBindings, permissions)
 
     /**
+     * One typed request to the assistant. `confirmed` is only ever `true` after the UI
+     * showed the assistant's own REQUIRES_CONFIRMATION reply and the user accepted.
+     * `null` → not bound / no reply; callers show that, never a made-up answer.
+     */
+    suspend fun askAssistant(text: String, confirmed: Boolean): AssistantResponse? =
+        assistant.execute(
+            AssistantRequest(
+                requestId = java.util.UUID.randomUUID().toString(),
+                action = AssistantActionType.ASSISTANT_QUERY,
+                parameters = AssistantParameters(queryText = text),
+                confirmed = confirmed,
+            ),
+        )
+
+    /**
      * Re-arms the schedule from what was last read — call when Luma comes back to the
      * front, because the user may have granted "Alarms & reminders" in system Settings
      * since the alarms were set inexact.
@@ -340,4 +369,24 @@ private class MediaCommandAdapter(private val media: MediaSessionController) : M
         }
         return if (ok) ActionResult.Success() else ActionResult.Failed("Nothing is playing")
     }
+}
+
+/** `AssistantQuery` actions (gestures, the dispatcher) reach the assistant through here. */
+private class AssistantQueryAdapter(
+    private val ask: suspend (String, Boolean) -> com.luma.core.actions.ActionResult,
+) : AssistantQueryHandler {
+    override suspend fun query(text: String, confirmed: Boolean): com.luma.core.actions.ActionResult = ask(text, confirmed)
+}
+
+/** The assistant's reply, in the dispatcher's terms. `null` (no reply) is a failure, never a success. */
+private fun AssistantResponse?.toActionResult(): com.luma.core.actions.ActionResult = when (this) {
+    null -> com.luma.core.actions.ActionResult.Failed("Luma Assistant is not reachable right now — not installed, not paired, or it did not answer")
+    status == com.luma.assistant.contract.AssistantStatus.OK -> com.luma.core.actions.ActionResult.Success(message)
+    status == com.luma.assistant.contract.AssistantStatus.REQUIRES_CONFIRMATION -> com.luma.core.actions.ActionResult.RequiresConfirmation
+    status == com.luma.assistant.contract.AssistantStatus.REJECTED -> com.luma.core.actions.ActionResult.Rejected(message ?: "The assistant refused")
+    status == com.luma.assistant.contract.AssistantStatus.UNSUPPORTED_VERSION ->
+        com.luma.core.actions.ActionResult.Failed("Luma Assistant speaks a different contract version; update it")
+    status == com.luma.assistant.contract.AssistantStatus.UNAUTHORISED ->
+        com.luma.core.actions.ActionResult.Failed("Luma Assistant refused this build")
+    else -> com.luma.core.actions.ActionResult.Failed(message ?: "The assistant could not do that")
 }

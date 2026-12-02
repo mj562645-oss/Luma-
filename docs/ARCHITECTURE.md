@@ -237,6 +237,10 @@ Settings schema v5 added `ambient.*`; v6 added `keyboard.*`; v7 added `schedule.
 
 The IME composes into a window with no Activity. Like the overlay in Phase 3 it installs its own `LifecycleOwner`/`SavedStateRegistryOwner` (`KeyboardHost`), and it reads settings through a `KeyboardSettingsSource` that the app's composition root installs at startup (`LumaGraph`); the DataStore file is process-wide, so app and IME see the same document.
 
+### Luma Assistant (Phase 6.2)
+
+The assistant APK is an *executor*: Luma OS binds it (same-signature permission + bind-time certificate check) and sends typed, allowlisted `AssistantRequest`s. A typed line is an `ASSISTANT_QUERY` whose `queryText` the assistant parses with `AssistantGrammar` (pure, verb-anchored, unit-tested) into a `ParsedCommand`; `AssistantExecutor` performs it through public Android APIs or refuses with a reason. Its capability set is only what it can do from its own process (flashlight, alarm, system settings, dial, launch app) — rendering profile, app glass and media stay with Luma OS and are reported `UNSUPPORTED`. Sensitive outcomes (a call) come back `REQUIRES_CONFIRMATION`; Luma OS shows the question and re-sends with `confirmed = true` only after the user accepts. `AssistantConnection.execute` correlates replies by request id (`CompletableDeferred`, bounded timeout; no reply → failure, never a guess). The dispatcher's `AssistantQuery` goes through `AssistantQueryHandler`, so gestures and the Playground card share one path.
+
 ## 4. Data flow for a settings change
 
 ```

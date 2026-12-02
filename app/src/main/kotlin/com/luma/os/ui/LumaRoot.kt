@@ -135,7 +135,7 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
         ThemeMode.DARK -> true
     }
 
-    val assistant = remember { AssistantConnection(LumaGraph.appContext) }
+    val assistant = LumaGraph.assistant
 
     // Whether exact alarms are allowed can only change in system Settings, so it is
     // re-read whenever Luma comes back to the front rather than observed.
@@ -153,6 +153,35 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
         onDispose { assistant.disconnect() }
     }
     val assistantStatus by assistant.status.collectAsStateWithLifecycle()
+    var assistantReply by remember { mutableStateOf<String?>(null) }
+    var assistantConfirmation by remember { mutableStateOf<String?>(null) }
+    var assistantBusy by remember { mutableStateOf(false) }
+    var assistantPending by remember { mutableStateOf<String?>(null) }
+    val askAssistant: (String, Boolean) -> Unit = { text, confirmed ->
+        scope.launch {
+            assistantBusy = true
+            val response = LumaGraph.askAssistant(text, confirmed)
+            assistantBusy = false
+            when {
+                response == null -> {
+                    assistantReply = "Luma Assistant did not answer. Is it installed and paired with this build?"
+                    assistantConfirmation = null
+                }
+                response.status == com.luma.assistant.contract.AssistantStatus.OK -> {
+                    assistantReply = response.message ?: "Done"
+                    assistantConfirmation = null
+                }
+                response.status == com.luma.assistant.contract.AssistantStatus.REQUIRES_CONFIRMATION -> {
+                    assistantPending = text
+                    assistantConfirmation = response.message ?: "Continue?"
+                }
+                else -> {
+                    assistantReply = response.message ?: "Luma Assistant could not do that."
+                    assistantConfirmation = null
+                }
+            }
+        }
+    }
 
     LumaTheme(
         darkTheme = darkTheme,
@@ -260,6 +289,17 @@ private fun MainShell(
                     onRequestExactAlarms = {
                         LumaGraph.exactAlarms.requestAccess().onFailure { LumaLog.w("LumaRoot", "Exact-alarm settings unavailable: ${it.message}") }
                     },
+                    onAskAssistant = { text ->
+                        assistantReply = null
+                        assistantConfirmation = null
+                        askAssistant(text, false)
+                    },
+                    assistantAvailability = assistantAvailability(assistantStatus),
+                    assistantReply = assistantReply,
+                    assistantConfirmation = assistantConfirmation,
+                    assistantBusy = assistantBusy,
+                    onAssistantConfirm = { assistantConfirmation = null; assistantPending?.let { askAssistant(it, true) } },
+                    onAssistantCancel = { assistantConfirmation = null; assistantPending = null },
                 )
 
                 Destination.APP_GLASS -> AppGlassScreen(
@@ -369,6 +409,14 @@ private fun MainShell(
                 .navigationBarsPadding(),
         )
     }
+}
+
+private fun assistantAvailability(status: AssistantConnectionStatus): com.luma.features.home.AssistantAvailability = when (status) {
+    AssistantConnectionStatus.CONNECTED -> com.luma.features.home.AssistantAvailability.READY
+    AssistantConnectionStatus.CONNECTING -> com.luma.features.home.AssistantAvailability.CONNECTING
+    AssistantConnectionStatus.VERSION_MISMATCH -> com.luma.features.home.AssistantAvailability.VERSION_MISMATCH
+    AssistantConnectionStatus.ERROR -> com.luma.features.home.AssistantAvailability.ERROR
+    AssistantConnectionStatus.NOT_INSTALLED -> com.luma.features.home.AssistantAvailability.NOT_INSTALLED
 }
 
 private fun assistantLabel(status: AssistantConnectionStatus): String = when (status) {

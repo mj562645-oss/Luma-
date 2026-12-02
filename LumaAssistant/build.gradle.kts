@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":core:actions"))
     implementation(project(":core:security"))
     implementation(project(":assistant:contract"))
+    implementation(project(":integrations:alarms"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

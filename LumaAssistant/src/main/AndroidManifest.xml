@@ -13,6 +13,14 @@
         android:protectionLevel="signature" />
 
     <!--
+      Phase 6.2: the assistant switches the flashlight LED itself (Android requires CAMERA for
+      setTorchMode; the assistant never opens a preview) and hands alarms to the clock app
+      through the AlarmClock contract (normal permission, the clock app confirms).
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
       Deliberately absent: RECORD_AUDIO, INTERNET, WAKE_LOCK, FOREGROUND_SERVICE,
       SYSTEM_ALERT_WINDOW and BIND_ACCESSIBILITY_SERVICE. None of them are needed by the
       Phase 1 assistant, so none of them are requested.
