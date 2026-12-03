@@ -95,7 +95,7 @@ class AndroidMediaSessionController(
             artist = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST),
             album = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM),
             isPlaying = state?.state == PlaybackState.STATE_PLAYING,
-            positionMs = state?.currentPosition,
+            positionMs = state?.position,
             durationMs = metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION),
         )
     }

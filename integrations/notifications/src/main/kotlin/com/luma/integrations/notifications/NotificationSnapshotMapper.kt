@@ -35,7 +35,7 @@ object NotificationSnapshotMapper {
             key = sbn.key,
             packageName = sbn.packageName,
             appLabel = label,
-            smallIcon = notification.smallIcon.takeIf { it != 0 },
+            smallIcon = notification.icon.takeIf { it != 0 },
             postTime = sbn.postTime,
             title = title,
             text = text ?: title ?: label,

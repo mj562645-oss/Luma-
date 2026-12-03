@@ -147,7 +147,12 @@ object AppWidgetOffers {
         offers
             .groupBy { it.appLabel.lowercase() }
             .map { (_, widgets) ->
-                widgets.first().appLabel to widgets.sortedWith(compareBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.label }.thenBy { it.provider })
+                widgets.first().appLabel to widgets.sortedWith(
+                    Comparator<AppWidgetOffer> { a, b -> caseInsensitive.compare(a.label, b.label) }.thenBy { it.provider },
+                )
             }
-            .sortedWith(compareBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.first })
+            .sortedWith(Comparator<Pair<String, List<AppWidgetOffer>>> { a, b -> caseInsensitive.compare(a.first, b.first) })
+
+    /** java.lang.String's case-insensitive order: "Maps" sorts as "maps". */
+    private val caseInsensitive: Comparator<java.lang.String> = java.lang.String.CASE_INSENSITIVE_ORDER
 }

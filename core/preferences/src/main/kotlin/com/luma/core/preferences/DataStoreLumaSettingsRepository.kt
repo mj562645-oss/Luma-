@@ -3,7 +3,6 @@ package com.luma.core.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.luma.core.common.log.LumaLog
 import com.luma.core.glass.capabilities.GlassPreset
@@ -131,11 +130,10 @@ class DataStoreLumaSettingsRepository(
 
     private suspend fun mutate(transform: (LumaSettings) -> LumaSettings) {
         runCatching {
-            dataStore.edit { preferences ->
-                val updated = transform(LumaSettingsMapper.fromPreferences(preferences))
-                preferences.clear()
-                // Preferences.asMap() is keyed by Preferences.Key objects; the writable form takes the key names.
-                preferences.putAll(LumaSettingsMapper.toPreferences(updated).asMap().mapKeys { it.key.name })
+            // The mapper produces the complete next document, so the whole value is replaced
+            // atomically rather than edited key by key.
+            dataStore.updateData { current ->
+                LumaSettingsMapper.toPreferences(transform(LumaSettingsMapper.fromPreferences(current)))
             }
         }.onFailure { error ->
             LumaLog.e(TAG, "Failed to persist settings", error)
