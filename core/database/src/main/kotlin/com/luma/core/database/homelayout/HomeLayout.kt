@@ -132,6 +132,9 @@ data class HomeLayoutSnapshot(
     /** The cell at a page position, if any. */
     fun cellAt(page: Int, slot: Int): HomeCell? = pageCells(page).firstOrNull { it.slot == slot }
 
+    /** The folder with this id, if any. */
+    fun folder(id: String): HomeFolder? = folders.firstOrNull { it.id == id }
+
     val dockItems: List<HomeItem> get() = items.filter { it.area == HomeArea.DOCK }.sortedBy { it.slot }
 
     val dockCells: List<HomeCell> get() = dockItems.map { HomeCell.App(it) }

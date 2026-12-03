@@ -121,6 +121,9 @@ fun ControlCenterSheet(
 
 private const val TILE_COLUMNS = 4
 
+/** Fixed tile height: 24 dp icon, label, state line, and breathing room. */
+private val TILE_HEIGHT = 84.dp
+
 @Composable
 private fun ControlTileView(tile: TileUi, managing: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val material = LocalGlassMaterial.current

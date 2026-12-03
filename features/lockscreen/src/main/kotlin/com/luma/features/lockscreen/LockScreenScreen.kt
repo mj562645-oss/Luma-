@@ -135,7 +135,7 @@ fun LockScreenScreen(
             GlassSectionHeader(title = "Ambient clock over the lock screen")
             GlassSwitchRow(
                 checked = state.showOverLock && status.canShowOverLock,
-                onCheckedChange = onToggleShowOverLock,
+                onCheckedChange = { onToggleShowOverLock() },
                 enabled = status.canShowOverLock,
                 title = "Show over lock screen",
                 subtitle = if (status.canShowOverLock) {

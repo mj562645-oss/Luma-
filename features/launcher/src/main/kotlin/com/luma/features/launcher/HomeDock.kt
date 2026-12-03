@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,7 +69,7 @@ internal fun HomeDock(
                 repeat(capacity) { index ->
                     Box(Modifier.weight(1f).height(DOCK_HEIGHT), contentAlignment = Alignment.Center) {
                         items.getOrNull(index)?.let { item ->
-                            DockItem(item, appsByPackage[item], dragging == HomeKey.App(item.packageName), drag, onTap)
+                            DockItem(item, appsByPackage[item.packageName], dragging == HomeKey.App(item.packageName), drag, onTap)
                         }
                     }
                 }

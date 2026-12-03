@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.luma.core.common.DispatcherProvider
+import com.luma.core.common.coroutines.DispatcherProvider
 import com.luma.core.database.widgets.WidgetConfiguration
 import com.luma.core.database.widgets.WidgetConfigurationRepository
 import com.luma.core.permissions.PermissionId

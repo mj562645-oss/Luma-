@@ -9,6 +9,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
 import com.luma.integrations.android.ControlKind
 
 /**
@@ -300,6 +305,39 @@ object ControlIcons {
     }
 
     /** A stroked, un-filled glyph: `Icon(tint = …)` colours the stroke. */
+    /**
+     * The arc of the ellipse inscribed in [rect], from [startAngle] sweeping [sweepAngle] degrees
+     * clockwise (0° = 3 o'clock, as in `drawArc`). `PathBuilder` only offers SVG-style arcs, so
+     * this approximates the arc with cubic Béziers of at most 90° each — well under a hundredth
+     * of a unit off at icon size.
+     */
+    private fun androidx.compose.ui.graphics.vector.PathBuilder.arcTo(rect: Rect, startAngle: Float, sweepAngle: Float, forceMoveTo: Boolean) {
+        val cx = rect.left + rect.width / 2.0
+        val cy = rect.top + rect.height / 2.0
+        val rx = rect.width / 2.0
+        val ry = rect.height / 2.0
+        val total = if (abs(sweepAngle) >= 360f) 360f else sweepAngle
+        val steps = ceil(abs(total) / 90.0).toInt().coerceAtLeast(1)
+        val step = Math.toRadians((total / steps).toDouble())
+        val k = (4.0 / 3.0) * tan(step / 4)
+        fun px(a: Double) = (cx + rx * cos(a)).toFloat()
+        fun py(a: Double) = (cy + ry * sin(a)).toFloat()
+        var a0 = Math.toRadians(startAngle.toDouble())
+        if (forceMoveTo) moveTo(px(a0), py(a0)) else lineTo(px(a0), py(a0))
+        repeat(steps) {
+            val a1 = a0 + step
+            curveTo(
+                (cx + rx * (cos(a0) - k * sin(a0))).toFloat(),
+                (cy + ry * (sin(a0) + k * cos(a0))).toFloat(),
+                (cx + rx * (cos(a1) + k * sin(a1))).toFloat(),
+                (cy + ry * (sin(a1) - k * cos(a1))).toFloat(),
+                px(a1),
+                py(a1),
+            )
+            a0 = a1
+        }
+    }
+
     private fun vector(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,
