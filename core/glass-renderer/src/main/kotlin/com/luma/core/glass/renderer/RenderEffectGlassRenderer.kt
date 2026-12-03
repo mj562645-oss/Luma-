@@ -16,7 +16,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawIntoCanvas
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -28,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.unit.dp
 import com.luma.core.design.LumaPalette
 import com.luma.core.glass.FlatGlassRenderer
@@ -185,24 +189,31 @@ class RenderEffectGlassRenderer : GlassRenderer {
                     alpha = layerAlpha
                 }
                 .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                .desaturated(saturation)
                 .drawWithCache {
+                    // Compose has no Modifier.saturation and drawLayer takes no colour filter, so
+                    // the saturation matrix rides on a save layer around the backdrop draw.
+                    val saturationPaint = if (saturation < 1f) {
+                        Paint().apply {
+                            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
+                        }
+                    } else {
+                        null
+                    }
                     onDrawBehind {
                         if (backdropLayer.size.width > 0 && backdropLayer.size.height > 0) {
-                            drawLayer(backdropLayer)
+                            if (saturationPaint == null) {
+                                drawLayer(backdropLayer)
+                            } else {
+                                drawIntoCanvas { canvas ->
+                                    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), saturationPaint)
+                                    drawLayer(backdropLayer)
+                                    canvas.restore()
+                                }
+                            }
                         }
                     }
                 },
         )
-    }
-
-    /**
-     * Desaturates everything drawn by the wrapped content (1 = unchanged, 0 = grey). Compose has no
-     * `Modifier.saturation`; a saturation colour matrix over the content is the equivalent.
-     */
-    private fun Modifier.desaturated(amount: Float): Modifier = drawWithCache {
-        val filter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(amount) })
-        onDrawWithContent { drawContent(colorFilter = filter) }
     }
 
     private companion object {

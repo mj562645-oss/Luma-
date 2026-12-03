@@ -1,6 +1,7 @@
 package com.luma.assistant
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AssistantStatusScreen()
+                    AssistantStatusScreen(context = this)
                 }
             }
         }
@@ -59,8 +60,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AssistantStatusScreen() {
-    val declaresPermission = AssistantServiceInfo.declaresBindPermission(packageManager, packageName)
+private fun AssistantStatusScreen(context: Context) {
+    val declaresPermission = AssistantServiceInfo.declaresBindPermission(context.packageManager, context.packageName)
 
     Column(
         modifier = Modifier
@@ -112,7 +113,7 @@ private fun AssistantStatusScreen() {
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "Debug build: ${if (AssistantServiceInfo.isDebuggable(applicationInfo)) "yes" else "no"}",
+            "Debug build: ${if (AssistantServiceInfo.isDebuggable(context.applicationInfo)) "yes" else "no"}",
             style = MaterialTheme.typography.labelSmall,
             color = Color.Gray,
         )

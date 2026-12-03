@@ -19,6 +19,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luma.features.keyboard.model.Key
+import com.luma.features.keyboard.model.KeyLayout
+import com.luma.features.keyboard.model.KeyLayouts
+import com.luma.features.keyboard.model.KeyboardUiState
 
 /**
  * The keyboard as a pure surface: given state and callbacks, no Android input plumbing.

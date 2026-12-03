@@ -33,6 +33,8 @@ dependencies {
     implementation(project(":core:device"))
     implementation(project(":core:permissions"))
     implementation(project(":integrations:alarms"))
+    // The dispatcher implements ActionDispatcher and hands LumaAction to callers.
+    api(project(":core:actions"))
     // The scanner's public signature exposes InstalledAppInfo, so consumers need it too.
     api(project(":core:glass-layer"))
     implementation(libs.androidx.core.ktx)

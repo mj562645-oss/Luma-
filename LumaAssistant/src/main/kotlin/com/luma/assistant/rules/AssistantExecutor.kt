@@ -19,10 +19,13 @@ import com.luma.integrations.alarms.AlarmRequest
 
 /** What the assistant did about a command, in terms the IPC contract can carry. */
 sealed interface Execution {
-    data class Done(val message: String) : Execution
-    data class NeedsConfirmation(val message: String) : Execution
-    data class Refused(val message: String) : Execution
-    data class Failed(val message: String) : Execution
+    /** What the UI shows the user; every outcome explains itself. */
+    val message: String
+
+    data class Done(override val message: String) : Execution
+    data class NeedsConfirmation(override val message: String) : Execution
+    data class Refused(override val message: String) : Execution
+    data class Failed(override val message: String) : Execution
 }
 
 /**
@@ -60,12 +63,15 @@ class AssistantExecutor(private val context: Context) {
         }
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
             ?: return Execution.Failed("This device has no camera service")
-        val hasFlash = runCatching {
-            manager.cameraIdList.any { id -> manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
-        }.getOrDefault(false)
-        if (!hasFlash) return Execution.Refused("This device has no flashlight")
+        // The first camera that reports a flash unit; phones without one are refused, not guessed at.
+        val flashCameraId = runCatching {
+            manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+        if (flashCameraId == null) return Execution.Refused("This device has no flashlight")
         return runCatching {
-            manager.setTorchMode(on)
+            manager.setTorchMode(flashCameraId, on)
             Execution.Done(if (on) "Flashlight on" else "Flashlight off")
         }.getOrElse { Execution.Failed("The system refused to change the flashlight: ${it.message}") }
     }

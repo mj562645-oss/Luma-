@@ -4,11 +4,11 @@ import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.ViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
 /**
  * The two view-tree owners Compose insists on when it is composed into a window that has
@@ -38,8 +38,8 @@ internal class OverlayViewTreeOwners : LifecycleOwner, SavedStateRegistryOwner {
 
     /** Publishes both owners on the window's root view so Compose can find them. */
     fun installOn(root: View) {
-        ViewTreeLifecycleOwner.set(root, this)
-        ViewTreeSavedStateRegistryOwner.set(root, this)
+        root.setViewTreeLifecycleOwner(this)
+        root.setViewTreeSavedStateRegistryOwner(this)
     }
 
     fun onAttached() {

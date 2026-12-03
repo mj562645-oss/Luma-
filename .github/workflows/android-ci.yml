@@ -85,7 +85,7 @@ jobs:
           # failure summary — as ONE error annotation, which is readable through the API
           # without a GitHub login. Python does the escaping the workflow-command syntax needs.
           ann=$(python3 - <<'PY_ANN'
-          import os, re, collections
+          import os, re, glob, collections, xml.etree.ElementTree as ET
           err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
           pat = re.compile(r"What went wrong|Execution failed for task|^> Task .* FAILED|Caused by: [\w.]*Exception|BUILD FAILED")
           lines = []
@@ -105,8 +105,29 @@ jobs:
                   for mod, hits in per.items():
                       lines.append("## " + mod + f"  ({len(hits)} lines)")
                       lines += ["  " + h for h in hits[:6]]
+          failed = collections.OrderedDict()
+          for p in glob.glob("**/build/test-results/testDebugUnitTest/*.xml", recursive=True):
+              mod = ":" + p.split("/build/")[0].replace("/", ":")
+              try:
+                  root = ET.parse(p).getroot()
+              except ET.ParseError:
+                  continue
+              for tc in root.iter("testcase"):
+                  bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
+                  if bad is None:
+                      continue
+                  text = bad.text or ""
+                  m = re.search(r"com\.luma[^\n]*?\(([A-Za-z0-9_]+\.kt:\d+)\)", text)
+                  where = " @" + m.group(1) if m else ""
+                  msg = (bad.get("message") or text.strip().splitlines()[0:1] or [""])[:110]
+                  failed.setdefault(mod, []).append(tc.get("classname", "?").split(".")[-1] + "." + tc.get("name", "?") + " " + msg + where)
+          if failed:
+              lines.append("### failed test cases")
+              for mod, hits in failed.items():
+                  lines.append("## " + mod + f"  ({len(hits)} failing)")
+                  lines += ["  " + h for h in hits[:8]]
           esc = lambda l: l.replace("%", "%25").replace("\r", "%0D").replace(":", "%3A").replace(",", "%2C")
-          print("%0D%0A".join(esc(l) for l in lines[:70]))
+          print("%0D%0A".join(esc(l) for l in lines[:80]))
           PY_ANN
           )
           [ -n "$ann" ] && echo "::error title=Gradle reported::$ann::" || echo "::notice::no Gradle error lines found in logs"
