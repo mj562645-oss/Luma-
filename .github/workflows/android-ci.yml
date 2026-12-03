@@ -90,7 +90,7 @@ jobs:
           ann=$(python3 - <<'PY_ANN'
           import os, re, glob, collections, xml.etree.ElementTree as ET
           err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
-          pat = re.compile(r"What went wrong|Execution failed for task|^> Task .* FAILED|Caused by: [\w.]*Exception|BUILD FAILED")
+          pat = re.compile(r"What went wrong|Execution failed for task|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
           lines = []
           for f in ("unit-tests.log", "assemble.log", "lint.log"):
               if not os.path.exists(f):
@@ -107,7 +107,7 @@ jobs:
                   lines.append("### " + f)
                   for mod, hits in per.items():
                       lines.append("## " + mod + f"  ({len(hits)} lines)")
-                      lines += ["  " + h for h in hits[:6]]
+                      lines += ["  " + h for h in (hits[:16] if mod == "* gradle" else hits[:6])]
           # A test whose last logged event is STARTED never finished: name it.
           last = collections.OrderedDict()
           ev = re.compile(r"^\s*([\w.]+) > (.+?) (STARTED|PASSED|FAILED|SKIPPED)\s*$")
@@ -149,7 +149,7 @@ jobs:
                   lines.append("## " + mod + f"  ({len(hits)} failing)")
                   lines += ["  " + h for h in hits[:8]]
           esc = lambda l: l.replace("%", "%25").replace("\r", "%0D").replace(":", "%3A").replace(",", "%2C")
-          print("%0D%0A".join(esc(l) for l in lines[:80]))
+          print("%0D%0A".join(esc(l) for l in lines[:100]))
           PY_ANN
           )
           [ -n "$ann" ] && echo "::error title=Gradle reported::$ann::" || echo "::notice::no Gradle error lines found in logs"

@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestedRoute.value = destinationFrom(intent)
         setContent {
-            var controlCenterVisible by androidx.compose.runtime.remember { mutableStateOf(false) }
+            var controlCenterVisible by remember { mutableStateOf(false) }
             var notificationsVisible by remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
             // Only the surface actually in front answers a sheet request.
@@ -88,14 +88,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    private companion object {
-        fun destinationFrom(intent: Intent?): SettingsDestination? {
+    companion object {
+        const val EXTRA_DESTINATION = "com.luma.os.extra.DESTINATION"
+
+        private fun destinationFrom(intent: Intent?): SettingsDestination? {
             val name = intent?.getStringExtra(EXTRA_DESTINATION) ?: return null
             return SettingsDestination.entries.firstOrNull { it.name == name }
         }
-    }
-
-    companion object {
-        const val EXTRA_DESTINATION = "com.luma.os.extra.DESTINATION"
     }
 }

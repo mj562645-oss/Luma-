@@ -82,7 +82,7 @@ object ControlTilePolicy {
     /** How many tiles the collapsed Control Center shows; the rest sit behind "More". */
     const val COLLAPSED_COUNT: Int = 4
 
-    private val DEFAULT_ORDER = listOf(
+    val DEFAULT_ORDER: List<String> = listOf(
         ControlKind.WIFI.name,
         ControlKind.BLUETOOTH.name,
         ControlKind.FLASHLIGHT.name,

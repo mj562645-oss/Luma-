@@ -5,6 +5,7 @@ import com.luma.core.database.controlcenter.ControlTileConfig
 import com.luma.core.database.controlcenter.ControlTileRepository
 import com.luma.core.permissions.PermissionId
 import com.luma.features.controlcenter.model.TileDecision
+import com.luma.features.controlcenter.model.ControlTilePolicy
 import com.luma.integrations.android.ControlCapability
 import com.luma.integrations.android.ControlKind
 import com.luma.integrations.android.ControlOutcome
@@ -48,7 +49,7 @@ class ControlCenterViewModelTest {
         advanceUntilIdle()
 
         val tiles = viewModel.state.value.tiles
-        assertEquals(ControlKind.entries.map { it.name }, tiles.map { it.kind.name })
+        assertEquals(ControlTilePolicy.DEFAULT_ORDER, tiles.map { it.kind.name })
         assertTrue(tiles.first { it.kind == ControlKind.WIFI }.enabled.not())
         assertEquals("Needs Camera", tiles.first { it.kind == ControlKind.FLASHLIGHT }.description)
         assertTrue(viewModel.state.value.tiles.none { it.kind == ControlKind.WIFI && it.enabled })
@@ -113,11 +114,11 @@ class ControlCenterViewModelTest {
 
         assertTrue(viewModel.state.value.visibleTiles.none { it.kind == ControlKind.BATTERY_SAVER })
         assertNotNull(repo.saved.singleOrNull { it.id == "BATTERY_SAVER" && !it.enabled })
-        assertEquals(4, viewModel.state.value.shownTiles.size)
+        assertEquals(ControlTilePolicy.COLLAPSED_COUNT, viewModel.state.value.shownTiles.size)
         assertTrue(viewModel.state.value.collapsed)
 
         viewModel.setExpanded(true)
-        assertEquals(6, viewModel.state.value.shownTiles.size)
+        assertEquals(ControlKind.entries.size - 1, viewModel.state.value.shownTiles.size)
     }
 
     @Test
