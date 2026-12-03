@@ -75,17 +75,27 @@ class WidgetsViewModelTest {
 
     @Test(timeout = 20_000)
     fun `calendar widget says when access is missing instead of inventing events`() = runTest(dispatcher) {
-        val denied = viewModel(calendarAccess = { false }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Secret")) })
+        // Content is keyed by the configured widget's id, so the test places a calendar widget first.
+        val calendarWidget = listOf(WidgetConfiguration("c", WidgetKind.CALENDAR.name, 0, 2, 1, updatedAt = 1L))
+        val denied = viewModel(
+            repository = FakeWidgetRepository(calendarWidget),
+            calendarAccess = { false },
+            calendar = FakeCalendar(AtomicInteger()) { listOf(event("Secret")) },
+        )
         denied.show()
         runCurrent()
-        val content = denied.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar
+        val content = denied.state.value.content["c"] as WidgetContent.Calendar
         assertFalse(content.accessGranted)
         assertTrue(content.lines.isEmpty())
 
-        val granted = viewModel(calendarAccess = { true }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Standup")) })
+        val granted = viewModel(
+            repository = FakeWidgetRepository(calendarWidget),
+            calendarAccess = { true },
+            calendar = FakeCalendar(AtomicInteger()) { listOf(event("Standup")) },
+        )
         granted.show()
         runCurrent()
-        val lines = (granted.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar).lines
+        val lines = (granted.state.value.content["c"] as WidgetContent.Calendar).lines
         assertEquals("Standup", lines.single().title)
         // Home goes away: the minute tickers stop, as they do in the app.
         denied.hide()

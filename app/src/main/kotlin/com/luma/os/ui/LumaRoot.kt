@@ -129,7 +129,6 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
     val capabilities = LumaGraph.glassCapabilities
     // Phase 7: vendor limitations and the one settings screen each fix opens, resolved once
     // (PackageManager lookups) for the lifetime of this root.
-    val oemSnapshot = remember { LumaGraph.oemGuidance.snapshot() }
     val device = LumaGraph.device
     val repository = LumaGraph.settings
     val scope = rememberCoroutineScope()
@@ -230,6 +229,7 @@ private fun MainShell(
     }
     val scope = rememberCoroutineScope()
     val repository = LumaGraph.settings
+    val oemSnapshot = remember { LumaGraph.oemGuidance.snapshot() }
 
     // Exact-alarm access and the assistant conversation belong to the shell: only it shows them.
     // Whether exact alarms are allowed can only change in system Settings, so it is
@@ -286,7 +286,6 @@ private fun MainShell(
     }
     // Special accesses (overlay, usage, device admin…) change only in system Settings; the
     // list is re-read whenever Luma comes back to the front while this tab is selected.
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, selected) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && selected == Destination.APP_GLASS) {
