@@ -29,7 +29,7 @@ subprojects {
     tasks.withType<Test>().configureEach {
         timeout.set(Duration.ofMinutes(6))
         testLogging {
-            events(TestLogEvent.STARTED, TestLogEvent.FAILED, TestLogEvent.SKIPPED)
+            events(TestLogEvent.STARTED, TestLogEvent.PASSED, TestLogEvent.FAILED, TestLogEvent.SKIPPED)
             exceptionFormat = TestExceptionFormat.FULL
         }
     }

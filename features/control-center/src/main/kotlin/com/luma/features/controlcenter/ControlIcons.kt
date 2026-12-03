@@ -338,6 +338,22 @@ object ControlIcons {
         }
     }
 
+    /** A rounded rectangle outline (SVG-style radii): PathBuilder has no roundRect either. */
+    private fun androidx.compose.ui.graphics.vector.PathBuilder.roundRect(left: Float, top: Float, right: Float, bottom: Float, radiusX: Float, radiusY: Float) {
+        val rx = radiusX.coerceAtMost((right - left) / 2f)
+        val ry = radiusY.coerceAtMost((bottom - top) / 2f)
+        moveTo(left + rx, top)
+        horizontalLineTo(right - rx)
+        arcTo(Rect(right - 2 * rx, top, right, top + 2 * ry), startAngle = 270f, sweepAngle = 90f, forceMoveTo = false)
+        verticalLineTo(bottom - ry)
+        arcTo(Rect(right - 2 * rx, bottom - 2 * ry, right, bottom), startAngle = 0f, sweepAngle = 90f, forceMoveTo = false)
+        horizontalLineTo(left + rx)
+        arcTo(Rect(left, bottom - 2 * ry, left + 2 * rx, bottom), startAngle = 90f, sweepAngle = 90f, forceMoveTo = false)
+        verticalLineTo(top + ry)
+        arcTo(Rect(left, top, left + 2 * rx, top + 2 * ry), startAngle = 180f, sweepAngle = 90f, forceMoveTo = false)
+        close()
+    }
+
     private fun vector(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,

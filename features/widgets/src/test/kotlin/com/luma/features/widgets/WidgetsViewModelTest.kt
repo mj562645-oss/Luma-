@@ -41,7 +41,7 @@ class WidgetsViewModelTest {
 
     @Before fun setUp() = kotlinx.coroutines.Dispatchers.setMain(dispatcher)
 
-    @After fun tearDown() = kotlinx.coroutines.resetMain()
+    @After fun tearDown() = kotlinx.coroutines.Dispatchers.resetMain()
 
     @Test
     fun `nothing is read until shown and reads stop when hidden`() = runTest(dispatcher) {

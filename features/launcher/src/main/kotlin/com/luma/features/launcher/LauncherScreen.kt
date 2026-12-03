@@ -129,6 +129,10 @@ fun LauncherScreen(
         drag.page = pagerState.settledPage
         drag.pageCapacity = pageCapacity
         drag.dockCapacity = dockCapacity
+        // The drag's drop targets go away with the drag. (Inside the constraints scope, where `drag` lives.)
+        DisposableEffect(drag) {
+            onDispose { drag.cancel() }
+        }
 
         val onWallpaper = wallpaper == WallpaperMode.SYSTEM
         val labelColor = if (onWallpaper) Color.White else material.contentColor
@@ -399,11 +403,7 @@ fun LauncherScreen(
         }
     }
 
-    // The drag's drop targets go away with the drag.
-    DisposableEffect(drag) {
-        onDispose { drag.cancel() }
     }
-}
 
 /** Cells to draw: apps only once the catalog knows them (an empty catalog is "not loaded yet"); folders always. */
 private fun HomeCell.isVisibleOnHome(apps: List<LauncherApp>, appsByPackage: Map<String, LauncherApp>): Boolean = when (this) {
