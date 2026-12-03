@@ -9,6 +9,9 @@ import android.os.Build
 import com.luma.core.common.log.LumaLog
 import java.util.concurrent.CopyOnWriteArraySet
 
+/** A callback fired when the now-playing snapshot changes. */
+private typealias Listener = () -> Unit
+
 /**
  * [MediaSessionController] over `MediaSessionManager.getActiveSessions(listener)` on
  * Android 5+. If the listener component is not an enabled notification listener the
@@ -22,7 +25,7 @@ class AndroidMediaSessionController(
 
     private val appContext: Context = context.applicationContext
     private val manager: MediaSessionManager? = appContext.getSystemService(MediaSessionManager::class.java)
-    private val listeners = CopyOnWriteArraySet<() -> Unit()
+    private val listeners = CopyOnWriteArraySet<Listener>()
     private var registered: MediaSessionManager.OnActiveSessionsChangedListener? = null
 
     @Volatile

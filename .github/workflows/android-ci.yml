@@ -86,7 +86,7 @@ jobs:
           # without a GitHub login. Python does the escaping the workflow-command syntax needs.
           ann=$(python3 - <<'PY_ANN'
           import os, re, collections
-          err = re.compile(r"^e: file:///[^ ]*?/(app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+)/src/.*?:(\d+:\d+ .*)$")
+          err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
           pat = re.compile(r"What went wrong|Execution failed for task|^> Task .* FAILED|Caused by: [\w.]*Exception|BUILD FAILED")
           lines = []
           for f in ("unit-tests.log", "assemble.log", "lint.log"):
@@ -97,7 +97,7 @@ jobs:
                   l = l.rstrip()
                   m = err.match(l)
                   if m:
-                      per.setdefault(m.group(1), []).append(m.group(2)[:170])
+                      per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
                   elif pat.search(l):
                       per.setdefault("* gradle", []).append(l[:170])
               if per:

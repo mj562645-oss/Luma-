@@ -48,7 +48,7 @@ class AndroidAppWidgetHosting(
                 packageName = provider.packageName,
                 appLabel = appLabel,
                 label = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(provider.shortClassName),
-                description = runCatching { info.loadDescription(packageManager)?.toString() }.getOrNull(),
+                description = runCatching { info.loadDescription(context)?.toString() }.getOrNull(),
                 minWidthDp = HostedWidgetSizing.heightDp(info.minWidth, density),
                 minHeightDp = HostedWidgetSizing.heightDp(info.minHeight, density),
                 needsConfiguration = info.configure != null,

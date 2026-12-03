@@ -37,7 +37,7 @@ class HostedAppWidgetView(context: Context, private val onLongPress: () -> Unit)
                 downX = ev.x
                 downY = ev.y
                 fired = false
-                postDelayed(check, ViewConfiguration.getLongPressTimeout())
+                postDelayed(check, ViewConfiguration.getLongPressTimeout().toLong())
             }
 
             MotionEvent.ACTION_MOVE -> if (hypot(ev.x - downX, ev.y - downY) > slop) removeCallbacks(check)

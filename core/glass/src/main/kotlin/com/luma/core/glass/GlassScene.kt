@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.Offset
+import androidx.compose.ui.geometry.Offset
 import com.luma.core.design.LocalMotionProfile
 import com.luma.core.design.MotionProfile
 import com.luma.core.design.rememberMotionProfile

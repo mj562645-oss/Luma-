@@ -147,7 +147,7 @@ object AppWidgetOffers {
         offers
             .groupBy { it.appLabel.lowercase() }
             .map { (_, widgets) ->
-                widgets.first().appLabel to widgets.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }.thenBy { it.provider })
+                widgets.first().appLabel to widgets.sortedWith(compareBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.label }.thenBy { it.provider })
             }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first })
+            .sortedWith(compareBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.first })
 }
