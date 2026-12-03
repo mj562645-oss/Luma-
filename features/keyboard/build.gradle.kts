@@ -46,5 +46,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 
     implementation(project(":core:common"))
+    implementation(project(":core:design"))
+    implementation(project(":core:glass"))
     implementation(project(":core:preferences"))
 }

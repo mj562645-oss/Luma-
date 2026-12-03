@@ -41,7 +41,7 @@ class AndroidActionScheduler(
         val manager = manager ?: return ScheduleResult.Refused("This device has no alarm service")
         if (triggerAtMillis <= System.currentTimeMillis()) return ScheduleResult.Refused("That time has already passed")
         val exact = capability() == ExactAlarmCapability.EXACT_ALLOWED
-        val pending = pendingIntent(id, action)
+        val pending = pendingIntent(id, action) ?: return ScheduleResult.Refused("Could not create the alarm intent")
         return runCatching {
             if (exact) {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)

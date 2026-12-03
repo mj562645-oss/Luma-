@@ -293,8 +293,7 @@ class LumaSettingsMapperTest {
         assertEquals(AmbientBackground.PLAIN, read.ambient.background)
         assertFalse(read.ambient.keepScreenOn)
 
-        val unknown = mutablePreferencesOf<Nothing, Any>().apply {
-            putAll(v4)
+        val unknown = v4.toMutable().apply {
             this[LumaSettingsKeys.AMBIENT_BACKGROUND] = "AURORA_ANIMATED"
         }
         assertEquals(AmbientBackground.PLAIN, LumaSettingsMapper.fromPreferences(unknown).ambient.background)
@@ -343,9 +342,18 @@ class LumaSettingsMapperTest {
 
     /** A document as an older build would have left it: current shape minus the given keys. */
     private fun documentWithout(vararg keys: androidx.datastore.preferences.core.Preferences.Key<*>): androidx.datastore.preferences.core.Preferences =
-        mutablePreferencesOf<Nothing, Any>().apply {
-            putAll(LumaSettingsMapper.toPreferences(LumaSettings()))
+        LumaSettingsMapper.toPreferences(LumaSettings()).toMutable().apply {
             keys.forEach { remove(it) }
+        }
+
+    /** A writable copy. DataStore exposes no conversion, and `set` needs a concrete key type, hence the cast. */
+    private fun androidx.datastore.preferences.core.Preferences.toMutable(): androidx.datastore.preferences.core.MutablePreferences =
+        androidx.datastore.preferences.core.mutablePreferencesOf().also { copy ->
+            asMap().forEach { (key, value) ->
+                @Suppress("UNCHECKED_CAST")
+                val typed = key as androidx.datastore.preferences.core.Preferences.Key<Any>
+                copy[typed] = value
+            }
         }
 
     @Test
@@ -367,8 +375,7 @@ class LumaSettingsMapperTest {
         assertEquals(LumaSettings.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
 
         val clamped = LumaSettingsMapper.fromPreferences(
-            mutablePreferencesOf<Nothing, Any>().apply {
-                putAll(LumaSettingsMapper.toPreferences(LumaSettings()))
+            LumaSettingsMapper.toPreferences(LumaSettings()).toMutable().apply {
                 this[LumaSettingsKeys.SCHEDULE_DAY_START] = 99_999
             },
         )

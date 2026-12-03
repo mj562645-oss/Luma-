@@ -31,7 +31,8 @@ object ScheduledActionCodec {
     const val KEY_PROFILE = "scheduled_profile"
     const val KEY_DESTINATION = "scheduled_destination"
 
-    fun encode(action: ScheduledAction): Map<String, Any> = when (action) {
+    /** Every value is a String, so the result can go straight into `Intent.putExtra`. */
+    fun encode(action: ScheduledAction): Map<String, String> = when (action) {
         is ScheduledAction.SetRenderingProfile -> mapOf(
             KEY_TYPE to "profile",
             KEY_PROFILE to action.profileName,

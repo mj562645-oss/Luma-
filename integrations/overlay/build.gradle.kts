@@ -38,6 +38,10 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // ViewTreeLifecycleOwner (lifecycle-runtime) and ViewTreeSavedStateRegistryOwner (savedstate):
+    // reached only transitively through `implementation` scopes otherwise.
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.savedstate)
     // The overlay window hosts Compose without an Activity, so it must supply its own
     // SavedStateRegistryOwner; Compose UI declares `androidx.savedstate` only as
     // `implementation`, so it is declared here (same lifecycle version as above).

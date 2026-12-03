@@ -26,7 +26,7 @@ import com.luma.core.common.log.LumaLog
  *
  * Main thread only.
  */
-internal class FloatingControlsWindow(
+class FloatingControlsWindow(
     context: Context,
     private val appContext: Context = context.applicationContext,
 ) {

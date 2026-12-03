@@ -12,9 +12,10 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.saturation
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -26,7 +27,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.Offset
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.luma.core.design.LumaPalette
 import com.luma.core.glass.FlatGlassRenderer
@@ -184,7 +185,7 @@ class RenderEffectGlassRenderer : GlassRenderer {
                     alpha = layerAlpha
                 }
                 .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                .saturation(saturation = saturation)
+                .desaturated(saturation)
                 .drawWithCache {
                     onDrawBehind {
                         if (backdropLayer.size.width > 0 && backdropLayer.size.height > 0) {
@@ -193,6 +194,15 @@ class RenderEffectGlassRenderer : GlassRenderer {
                     }
                 },
         )
+    }
+
+    /**
+     * Desaturates everything drawn by the wrapped content (1 = unchanged, 0 = grey). Compose has no
+     * `Modifier.saturation`; a saturation colour matrix over the content is the equivalent.
+     */
+    private fun Modifier.desaturated(amount: Float): Modifier = drawWithCache {
+        val filter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(amount) })
+        onDrawWithContent { drawContent(colorFilter = filter) }
     }
 
     private companion object {

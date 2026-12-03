@@ -31,7 +31,6 @@ import android.content.Intent
 import android.provider.Settings as SystemSettings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Settings
 
 /**
@@ -155,7 +154,7 @@ private fun AppGroupView(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         GlassSectionHeader(title = "${group.appLabel} · ${group.notifications.size}", modifier = Modifier.weight(1f))
         if (group.hidden) {
-            GlassIconButton(icon = Icons.Filled.NotificationsOff, contentDescription = "Show ${group.appLabel} in Luma", onClick = { onShownChange(group.packageName, true) })
+            GlassIconButton(icon = NotificationIcons.NotificationsOff, contentDescription = "Show ${group.appLabel} in Luma", onClick = { onShownChange(group.packageName, true) })
         } else {
             GlassIconButton(icon = Icons.Filled.Notifications, contentDescription = "Hide ${group.appLabel} in Luma", onClick = { onShownChange(group.packageName, false) })
         }

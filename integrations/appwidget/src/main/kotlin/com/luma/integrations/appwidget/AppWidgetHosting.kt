@@ -154,5 +154,5 @@ object AppWidgetOffers {
             .sortedWith(Comparator<Pair<String, List<AppWidgetOffer>>> { a, b -> caseInsensitive.compare(a.first, b.first) })
 
     /** java.lang.String's case-insensitive order: "Maps" sorts as "maps". */
-    private val caseInsensitive: Comparator<java.lang.String> = java.lang.String.CASE_INSENSITIVE_ORDER
+    private val caseInsensitive: Comparator<String> = java.lang.String.CASE_INSENSITIVE_ORDER
 }

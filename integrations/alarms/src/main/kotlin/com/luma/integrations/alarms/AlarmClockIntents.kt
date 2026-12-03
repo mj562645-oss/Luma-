@@ -50,15 +50,15 @@ object AlarmClockIntents {
     fun setAlarmIntent(request: AlarmRequest): Intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
         putExtra(AlarmClock.EXTRA_HOUR, request.hour)
         putExtra(AlarmClock.EXTRA_MINUTES, request.minute)
-        request.label?.takeIf { it.isNotBlank() }?.let { putExtra(AlarmClock.EXTRA_LABEL, it) }
+        request.label?.takeIf { it.isNotBlank() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
         if (request.days.isNotEmpty()) putExtra(AlarmClock.EXTRA_DAYS, ArrayList(request.days.sorted()))
         // The clock app's own UI is the confirmation: never SKIP_UI.
         putExtra(AlarmClock.EXTRA_SKIP_UI, false)
     }
 
     fun setTimerIntent(request: TimerRequest): Intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
-        putExtra(AlarmClock.EXTRA_TIMER_LENGTH_SECONDS, request.lengthSeconds.coerceAtMost(TimerRequest.MAX_SECONDS))
-        request.label?.takeIf { it.isNotBlank() }?.let { putExtra(AlarmClock.EXTRA_TIMER_LABEL, it) }
+        putExtra(AlarmClock.EXTRA_LENGTH, request.lengthSeconds.coerceAtMost(TimerRequest.MAX_SECONDS))
+        request.label?.takeIf { it.isNotBlank() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
         putExtra(AlarmClock.EXTRA_SKIP_UI, false)
     }
 
