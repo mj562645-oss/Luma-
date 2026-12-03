@@ -3,6 +3,7 @@ package com.luma.core.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.asMap
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.luma.core.common.log.LumaLog
@@ -134,7 +135,7 @@ class DataStoreLumaSettingsRepository(
             dataStore.edit { preferences ->
                 val updated = transform(LumaSettingsMapper.fromPreferences(preferences))
                 preferences.clear()
-                preferences.putAll(LumaSettingsMapper.toPreferences(updated))
+                preferences.putAll(LumaSettingsMapper.toPreferences(updated).asMap())
             }
         }.onFailure { error ->
             LumaLog.e(TAG, "Failed to persist settings", error)
