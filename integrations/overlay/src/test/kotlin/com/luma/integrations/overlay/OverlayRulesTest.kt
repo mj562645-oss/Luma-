@@ -69,8 +69,15 @@ class OverlayGeometryTest {
 
     @Test
     fun `panel anchors centred under the bubble`() {
+        val anchor = geometry.panelAnchor(OverlayPoint(300, 300), bubble, panelWidth, panelHeight)
+        assertEquals(OverlayPoint(300 + bubble / 2 - panelWidth / 2, 300 + bubble + 12), anchor)
+    }
+
+    @Test
+    fun `centring yields to staying fully on screen`() {
+        // Centred on a bubble near the right edge, a 600 px panel would hang 200 px off a 1080 px screen.
         val anchor = geometry.panelAnchor(OverlayPoint(900, 300), bubble, panelWidth, panelHeight)
-        assertEquals(OverlayPoint(900 + bubble / 2 - panelWidth / 2, 300 + bubble + 12), anchor)
+        assertEquals(OverlayPoint(1080 - panelWidth, 300 + bubble + 12), anchor)
     }
 
     @Test

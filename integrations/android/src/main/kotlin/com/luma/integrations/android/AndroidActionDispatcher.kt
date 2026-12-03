@@ -89,6 +89,8 @@ class AndroidActionDispatcher(
         is ControlOutcome.NeedsPermission -> ActionResult.Rejected("Android needs the Camera permission for the flashlight")
         is ControlOutcome.OpenSettings -> ControlIntents.launch(appContext, outcome.action).toActionResult("Couldn't open the settings screen")
         is ControlOutcome.Unavailable -> ActionResult.Failed(outcome.reason)
+        // Lock-screen only; the flashlight never reports it, but the when stays exhaustive.
+        ControlOutcome.Performed -> ActionResult.Success()
     }
 
     /**

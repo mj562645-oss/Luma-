@@ -43,7 +43,7 @@ object KeyLayouts {
 
     val symbolRows: List<List<Key>> = listOf(
         "1234567890".map { Key.Character(it) },
-        "@#$_&-+()".map { Key.Character(it) },
+        "@#\$_&-+()".map { Key.Character(it) },
         listOf(
             Key.Character('*'), Key.Character('"'), Key.Character('\''), Key.Character(':'),
             Key.Character(';'), Key.Character('!'), Key.Character('?'),

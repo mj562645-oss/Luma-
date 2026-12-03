@@ -3,7 +3,7 @@ package com.luma.features.keyboard
 import android.inputmethodservice.InputMethodService
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import com.luma.core.common.LumaLog
+import com.luma.core.common.log.LumaLog
 import com.luma.core.preferences.KeyboardSettings
 import kotlinx.coroutines.flow.Flow
 

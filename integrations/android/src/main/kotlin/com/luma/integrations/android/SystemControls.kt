@@ -141,11 +141,8 @@ class AndroidSystemControls(
             capability = ControlCapability.SETTINGS_ONLY,
             // Android 12+ hides the adapter state behind a runtime permission Luma does not ask for.
             isOn = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) bluetoothOn() else null,
-            settingsAction = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Settings.Panel.ACTION_BLUETOOTH
-            } else {
-                Settings.ACTION_BLUETOOTH_SETTINGS
-            },
+            // Settings.Panel has no Bluetooth panel; the full settings screen is the public route.
+            settingsAction = Settings.ACTION_BLUETOOTH_SETTINGS,
         )
 
         ControlKind.AIRPLANE_MODE -> ControlState(
@@ -204,61 +201,60 @@ class AndroidSystemControls(
 
     override fun readAll(): Map<ControlKind, ControlState> = ControlKind.entries.associateWith(::read)
 
-    override fun set(kind: ControlKind, enabled: Boolean): ControlOutcome = when (kind) {
-        ControlKind.WIFI -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val manager = wifi ?: return ControlOutcome.Unavailable("This device has no Wi-Fi")
-            @Suppress("DEPRECATION")
-            val changed = runCatching { manager.setWifiEnabled(enabled) }.getOrDefault(false)
-            if (changed) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_WIFI_SETTINGS)
-        } else {
-            ControlOutcome.OpenSettings(Settings.Panel.ACTION_WIFI)
-        }
+    override fun set(kind: ControlKind, enabled: Boolean): ControlOutcome {
+        return when (kind) {
+            ControlKind.WIFI -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                val manager = wifi ?: return ControlOutcome.Unavailable("This device has no Wi-Fi")
+                @Suppress("DEPRECATION")
+                val changed = runCatching { manager.setWifiEnabled(enabled) }.getOrDefault(false)
+                if (changed) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_WIFI_SETTINGS)
+            } else {
+                ControlOutcome.OpenSettings(Settings.Panel.ACTION_WIFI)
+            }
 
-        ControlKind.BLUETOOTH ->
-            ControlOutcome.OpenSettings(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_BLUETOOTH else Settings.ACTION_BLUETOOTH_SETTINGS,
-            )
+            ControlKind.BLUETOOTH -> ControlOutcome.OpenSettings(Settings.ACTION_BLUETOOTH_SETTINGS)
 
-        ControlKind.AIRPLANE_MODE -> ControlOutcome.OpenSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            ControlKind.AIRPLANE_MODE -> ControlOutcome.OpenSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
 
-        ControlKind.FLASHLIGHT -> {
-            val manager = cameras ?: return ControlOutcome.Unavailable("This device has no camera service")
-            if (!permissions.check(PermissionId.CAMERA).isGranted) return ControlOutcome.NeedsPermission(PermissionId.CAMERA)
-            if (!hasFlashUnit(manager)) return ControlOutcome.Unavailable("This device has no flash")
-            runCatching { manager.setTorchMode(enabled) }
-                .fold(
-                    onSuccess = { ControlOutcome.Toggled },
-                    onFailure = { error ->
-                        LumaLog.w(TAG, "Torch refused: ${error.message}")
-                        ControlOutcome.Unavailable("Android refused to switch the flashlight")
-                    },
-                )
-        }
+            ControlKind.FLASHLIGHT -> {
+                val manager = cameras ?: return ControlOutcome.Unavailable("This device has no camera service")
+                if (!permissions.check(PermissionId.CAMERA).isGranted) return ControlOutcome.NeedsPermission(PermissionId.CAMERA)
+                val cameraId = flashCameraId(manager) ?: return ControlOutcome.Unavailable("This device has no flash")
+                runCatching { manager.setTorchMode(cameraId, enabled) }
+                    .fold(
+                        onSuccess = { ControlOutcome.Toggled },
+                        onFailure = { error ->
+                            LumaLog.w(TAG, "Torch refused: ${error.message}")
+                            ControlOutcome.Unavailable("Android refused to switch the flashlight")
+                        },
+                    )
+            }
 
-        ControlKind.BATTERY_SAVER -> ControlOutcome.OpenSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            ControlKind.BATTERY_SAVER -> ControlOutcome.OpenSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS)
 
-        ControlKind.AUTO_ROTATE -> {
-            if (!Settings.System.canWrite(appContext)) return ControlOutcome.NeedsPermission(PermissionId.WRITE_SYSTEM_SETTINGS)
-            val ok = runCatching {
-                Settings.System.putInt(appContext.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (enabled) 1 else 0)
-            }.isSuccess
-            if (ok) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_DISPLAY_SETTINGS)
-        }
+            ControlKind.AUTO_ROTATE -> {
+                if (!Settings.System.canWrite(appContext)) return ControlOutcome.NeedsPermission(PermissionId.WRITE_SYSTEM_SETTINGS)
+                val ok = runCatching {
+                    Settings.System.putInt(appContext.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (enabled) 1 else 0)
+                }.isSuccess
+                if (ok) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_DISPLAY_SETTINGS)
+            }
 
-        ControlKind.DO_NOT_DISTURB -> {
-            val manager = notifications ?: return ControlOutcome.Unavailable("This device has no notification manager")
-            if (!hasDndAccess()) return ControlOutcome.NeedsPermission(PermissionId.NOTIFICATION_POLICY_ACCESS)
-            val ok = runCatching {
-                manager.setInterruptionFilter(if (enabled) NotificationManager.INTERRUPTION_FILTER_NONE else NotificationManager.INTERRUPTION_FILTER_ALL)
-            }.isSuccess
-            if (ok) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-        }
+            ControlKind.DO_NOT_DISTURB -> {
+                val manager = notifications ?: return ControlOutcome.Unavailable("This device has no notification manager")
+                if (!hasDndAccess()) return ControlOutcome.NeedsPermission(PermissionId.NOTIFICATION_POLICY_ACCESS)
+                val ok = runCatching {
+                    manager.setInterruptionFilter(if (enabled) NotificationManager.INTERRUPTION_FILTER_NONE else NotificationManager.INTERRUPTION_FILTER_ALL)
+                }.isSuccess
+                if (ok) ControlOutcome.Toggled else ControlOutcome.OpenSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            }
 
-        ControlKind.LOCK_SCREEN -> {
-            val lock = screenLock ?: return ControlOutcome.Unavailable("This device cannot lock from an app")
-            if (!lock.canLockNow()) return ControlOutcome.NeedsPermission(PermissionId.DEVICE_ADMIN)
-            // The screen goes off on success; a refusal is Android's answer, reported as such.
-            if (lock.lockNow()) ControlOutcome.Performed else ControlOutcome.Unavailable("Android refused to lock the screen")
+            ControlKind.LOCK_SCREEN -> {
+                val lock = screenLock ?: return ControlOutcome.Unavailable("This device cannot lock from an app")
+                if (!lock.canLockNow()) return ControlOutcome.NeedsPermission(PermissionId.DEVICE_ADMIN)
+                // The screen goes off on success; a refusal is Android's answer, reported as such.
+                if (lock.lockNow()) ControlOutcome.Performed else ControlOutcome.Unavailable("Android refused to lock the screen")
+            }
         }
     }
 
@@ -315,13 +311,16 @@ class AndroidSystemControls(
         return runCatching { manager.isNotificationPolicyAccessGranted }.getOrDefault(false)
     }
 
-    private fun hasFlashUnit(manager: CameraManager): Boolean = runCatching {
-        manager.cameraIdList.any { id ->
-            // Without camera permission Android may hide the answer; assume a flash rather than
-            // disabling the tile wrongly — the toggle itself reports the real outcome.
-            manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) ?: true
-        }
-    }.getOrDefault(true)
+    /**
+     * The camera whose flash the torch toggles: the first one reporting a flash unit. Without the
+     * Camera permission Android may hide the answer, so the first camera is assumed rather than
+     * disabling the tile wrongly — the toggle itself reports the real outcome.
+     */
+    private fun flashCameraId(manager: CameraManager): String? = runCatching {
+        manager.cameraIdList.firstOrNull { id ->
+            manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: manager.cameraIdList.firstOrNull()
+    }.getOrNull()
 
     private fun watchTorch() {
         if (torchWatched) return

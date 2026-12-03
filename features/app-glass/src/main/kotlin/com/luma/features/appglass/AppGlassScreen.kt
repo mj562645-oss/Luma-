@@ -160,11 +160,13 @@ fun AppGlassScreen(
                 },
             )
             Spacer(Modifier.height(LumaSpacing.sm))
+            // A local copy: `profileOverride` is another module's public property, so no smart cast.
+            val override = settings.profileOverride
             Text(
-                text = if (settings.profileOverride == null) {
+                text = if (override == null) {
                     "Following the device recommendation (${recommendedProfile.name})."
                 } else {
-                    "Pinned to ${settings.profileOverride.name}. " +
+                    "Pinned to ${override.name}. " +
                         "Auto would choose ${recommendedProfile.name} on this device."
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -457,7 +459,7 @@ private fun OemCompatibilityCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = limitation.fix.buttonLabel,
+                        text = limitation.fix.buttonLabel ?: "Open",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }

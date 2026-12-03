@@ -59,7 +59,7 @@ data class AppGlassSettings(
      * one place Luma's shell and the launcher both resolve it, so they can never disagree.
      */
     fun effectiveProfile(capabilities: com.luma.core.glass.capabilities.GlassCapabilities, recommended: RenderingProfile): RenderingProfile =
-        capabilities.clamp(profileOverride ?: recommended)
+        profileOverride?.let { capabilities.clamp(it) } ?: recommended
 
     /**
      * The dials the renderer should actually receive: [GlassPreset.apply] over the user's
