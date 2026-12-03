@@ -43,7 +43,7 @@ class WidgetsViewModelTest {
 
     @After fun tearDown() = kotlinx.coroutines.Dispatchers.resetMain()
 
-    @Test
+    @Test(timeout = 20_000)
     fun `nothing is read until shown and reads stop when hidden`() = runTest(dispatcher) {
         val batteryReads = AtomicInteger()
         val calendarReads = AtomicInteger()
@@ -73,7 +73,7 @@ class WidgetsViewModelTest {
         assertEquals(0, media.listeners.get())
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `calendar widget says when access is missing instead of inventing events`() = runTest(dispatcher) {
         val denied = viewModel(calendarAccess = { false }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Secret")) })
         denied.show()
@@ -89,7 +89,7 @@ class WidgetsViewModelTest {
         assertEquals("Standup", lines.single().title)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `adding respects the page's cells and removing frees them`() = runTest(dispatcher) {
         val repository = FakeWidgetRepository()
         val viewModel = WidgetsViewModel(
@@ -124,7 +124,7 @@ class WidgetsViewModelTest {
         assertTrue(repository.deleted.contains("w1"))
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `a hosted widget takes the whole row, is refused when the row is used, and reports it`() = runTest(dispatcher) {
         val repository = FakeWidgetRepository()
         val viewModel = WidgetsViewModel(
@@ -164,7 +164,7 @@ class WidgetsViewModelTest {
         assertEquals("com.weather/.Today", HostedWidgetOptions.decode(stored.kind, stored.options)!!.provider)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `widening is refused when the page would overflow`() = runTest(dispatcher) {
         val repository = FakeWidgetRepository(
             listOf(
@@ -189,7 +189,7 @@ class WidgetsViewModelTest {
         assertNull(viewModel.state.value.notice)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `the minute tick never spins and never waits more than a minute`() {
         assertEquals(1L, WidgetsViewModel.millisUntilNextMinute(59_999L))
         assertEquals(60_000L, WidgetsViewModel.millisUntilNextMinute(0L))

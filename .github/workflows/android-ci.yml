@@ -109,7 +109,7 @@ jobs:
                   m = err.match(l)
                   if m:
                       per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
-                  elif pat.search(l):
+                  elif pat.search(l) or l.startswith("e: ") or ": error:" in l:
                       per.setdefault("* gradle", []).append(l[:170])
               if per:
                   lines.append("### " + f)

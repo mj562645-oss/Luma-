@@ -26,7 +26,7 @@ class LockScreenViewModelTest {
 
     @After fun tearDown() = kotlinx.coroutines.Dispatchers.resetMain()
 
-    @Test
+    @Test(timeout = 20_000)
     fun `the device is read on show and again on refresh`() = runTest(dispatcher) {
         var status = LockScreenStatus(deviceSecure = false, canLockNow = false, canShowOverLock = true)
         var reads = 0
@@ -51,7 +51,7 @@ class LockScreenViewModelTest {
         assertTrue(viewModel.state.value.status.deviceSecure)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `the over-lock preference follows the settings document and writes through`() = runTest(dispatcher) {
         val ambient = MutableStateFlow(AmbientSettings(showOverLock = false))
         val writes = mutableListOf<Boolean>()
@@ -73,7 +73,7 @@ class LockScreenViewModelTest {
         assertTrue(viewModel.state.value.showOverLock)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun `a notice is shown once`() = runTest(dispatcher) {
         val viewModel = LockScreenViewModel(
             ambient = MutableStateFlow(AmbientSettings()),
