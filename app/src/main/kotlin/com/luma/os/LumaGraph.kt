@@ -36,6 +36,7 @@ import com.luma.core.database.widgets.WidgetConfigurationRepository
 import com.luma.assistant.contract.AssistantActionType
 import com.luma.assistant.contract.AssistantParameters
 import com.luma.assistant.contract.AssistantRequest
+import com.luma.assistant.contract.AssistantStatus
 import com.luma.assistant.contract.AssistantResponse
 import com.luma.features.notifications.NotificationsViewModel
 import com.luma.features.widgets.WidgetsViewModel
@@ -72,6 +73,7 @@ import com.luma.integrations.android.AndroidHomeRole
 import com.luma.integrations.android.AndroidScreenLock
 import com.luma.integrations.android.AndroidSystemControls
 import com.luma.integrations.android.LumaDeviceAdmin
+import com.luma.integrations.android.MediaCommandHandler
 import com.luma.integrations.android.ScreenLock
 import com.luma.integrations.android.AppCompatibilityScanner
 import com.luma.integrations.android.SettingsActionHandler
@@ -421,14 +423,16 @@ private class AssistantQueryAdapter(
 }
 
 /** The assistant's reply, in the dispatcher's terms. `null` (no reply) is a failure, never a success. */
-private fun AssistantResponse?.toActionResult(): com.luma.core.actions.ActionResult = when (this) {
-    null -> com.luma.core.actions.ActionResult.Failed("Luma Assistant is not reachable right now — not installed, not paired, or it did not answer")
-    status == com.luma.assistant.contract.AssistantStatus.OK -> com.luma.core.actions.ActionResult.Success(message)
-    status == com.luma.assistant.contract.AssistantStatus.REQUIRES_CONFIRMATION -> com.luma.core.actions.ActionResult.RequiresConfirmation
-    status == com.luma.assistant.contract.AssistantStatus.REJECTED -> com.luma.core.actions.ActionResult.Rejected(message ?: "The assistant refused")
-    status == com.luma.assistant.contract.AssistantStatus.UNSUPPORTED_VERSION ->
-        com.luma.core.actions.ActionResult.Failed("Luma Assistant speaks a different contract version; update it")
-    status == com.luma.assistant.contract.AssistantStatus.UNAUTHORISED ->
-        com.luma.core.actions.ActionResult.Failed("Luma Assistant refused this build")
-    else -> com.luma.core.actions.ActionResult.Failed(message ?: "The assistant could not do that")
+private fun AssistantResponse?.toActionResult(): ActionResult {
+    val reply = this
+        ?: return ActionResult.Failed("Luma Assistant is not reachable right now — not installed, not paired, or it did not answer")
+    return when (reply.status) {
+        AssistantStatus.OK -> ActionResult.Success(reply.message)
+        AssistantStatus.REQUIRES_CONFIRMATION -> ActionResult.RequiresConfirmation
+        AssistantStatus.REJECTED -> ActionResult.Rejected(reply.message ?: "The assistant refused")
+        AssistantStatus.UNSUPPORTED_VERSION -> ActionResult.Failed("Luma Assistant speaks a different contract version; update it")
+        AssistantStatus.UNAUTHORISED -> ActionResult.Failed("Luma Assistant refused this build")
+        AssistantStatus.FAILED, AssistantStatus.UNSUPPORTED ->
+            ActionResult.Failed(reply.message ?: "The assistant could not do that")
+    }
 }

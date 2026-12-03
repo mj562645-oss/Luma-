@@ -40,7 +40,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LauncherViewModelTest {
@@ -121,7 +121,7 @@ class LauncherViewModelTest {
     private fun app(pkg: String) = LauncherApp(packageName = pkg, label = pkg, icon = null)
 }
 
-private class TestDispatchers(private val dispatcher: CoroutineContext) : DispatcherProvider {
+private class TestDispatchers(private val dispatcher: CoroutineDispatcher) : DispatcherProvider {
     override val io = dispatcher
     override val default = dispatcher
     override val main = dispatcher

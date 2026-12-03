@@ -26,7 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ControlCenterViewModelTest {
@@ -137,7 +137,7 @@ class ControlCenterViewModelTest {
     }
 }
 
-private class TestDispatchers(private val dispatcher: CoroutineContext) : DispatcherProvider {
+private class TestDispatchers(private val dispatcher: CoroutineDispatcher) : DispatcherProvider {
     override val io = dispatcher
     override val default = dispatcher
     override val main = dispatcher
