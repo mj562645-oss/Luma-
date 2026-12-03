@@ -96,8 +96,15 @@ jobs:
               if not os.path.exists(f):
                   continue
               per = collections.OrderedDict()
+              recent = collections.deque(maxlen=6)
               for l in open(f, errors="replace"):
                   l = l.rstrip()
+                  if l.startswith("e: ") or not l.strip():
+                      continue
+                  mt = re.search(r"^> Task :(\S+):testDebugUnitTest FAILED", l)
+                  if mt:
+                      before.setdefault(f + " " + mt.group(1), []).extend(list(recent)[-4:])
+                  recent.append(l[:150])
                   m = err.match(l)
                   if m:
                       per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
@@ -109,6 +116,8 @@ jobs:
                       lines.append("## " + mod + f"  ({len(hits)} lines)")
                       lines += ["  " + h for h in (hits[:16] if mod == "* gradle" else hits[:6])]
           # A test whose last logged event is STARTED never finished: name it.
+          before = collections.OrderedDict()
+          
           last = collections.OrderedDict()
           ev = re.compile(r"^\s*([\w.]+) > (.+?) (STARTED|PASSED|FAILED|SKIPPED)\s*$")
           unfinished = collections.OrderedDict()
@@ -127,6 +136,12 @@ jobs:
               for cls, names in list(unfinished.items())[:8]:
                   lines.append("## " + cls + f"  ({len(names)})")
                   lines += ["  " + n[:150] for n in names[:5]]
+          if before:
+              lines.append("### output right before a failed test task")
+              for key, hits in list(before.items())[:4]:
+                  lines.append("## " + key)
+                  lines += ["  " + h for h in hits]
+          
           failed = collections.OrderedDict()
           for p in glob.glob("**/build/test-results/testDebugUnitTest/*.xml", recursive=True):
               mod = ":" + p.split("/build/")[0].replace("/", ":")

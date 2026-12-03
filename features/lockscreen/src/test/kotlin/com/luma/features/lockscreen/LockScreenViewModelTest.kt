@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -36,7 +36,7 @@ class LockScreenViewModelTest {
             readStatus = { reads++; status },
             dispatchers = TestDispatchers(dispatcher),
         )
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(1, reads)
         assertFalse(viewModel.state.value.status.deviceSecure)
@@ -45,7 +45,7 @@ class LockScreenViewModelTest {
         // The user came back from the system's activation screen: the answer is re-read, not assumed.
         status = LockScreenStatus(deviceSecure = true, canLockNow = true, canShowOverLock = true)
         viewModel.refresh()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, reads)
         assertTrue(viewModel.state.value.status.canLockNow)
         assertTrue(viewModel.state.value.status.deviceSecure)
@@ -61,15 +61,15 @@ class LockScreenViewModelTest {
             readStatus = { LockScreenStatus(canShowOverLock = true) },
             dispatchers = TestDispatchers(dispatcher),
         )
-        advanceUntilIdle()
+        runCurrent()
         assertFalse(viewModel.state.value.showOverLock)
 
         viewModel.setShowOverLock(true)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(listOf(true), writes)
 
         ambient.value = AmbientSettings(showOverLock = true)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(viewModel.state.value.showOverLock)
     }
 
@@ -81,7 +81,7 @@ class LockScreenViewModelTest {
             readStatus = { LockScreenStatus() },
             dispatchers = TestDispatchers(dispatcher),
         )
-        advanceUntilIdle()
+        runCurrent()
         viewModel.notify("Device admin was not granted")
         assertEquals("Device admin was not granted", viewModel.state.value.notice)
         viewModel.consumeNotice()

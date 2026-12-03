@@ -9,8 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luma.core.theme.LumaTheme
 import com.luma.features.ambient.AmbientScreen
 import com.luma.features.ambient.AmbientViewModel
@@ -37,9 +37,11 @@ class AmbientActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val screenLock: ScreenLock = LumaGraph.screenLock
-        val viewModel: AmbientViewModel = viewModel(
-            factory = AmbientViewModel.factory(LumaGraph.settings, DateFormat.is24HourFormat(this)) { BatteryStatus.read(this) },
-        )
+        // An Activity is not a composition: the plain ViewModelProvider, with the same factory.
+        val viewModel: AmbientViewModel = ViewModelProvider(
+            this,
+            AmbientViewModel.factory(LumaGraph.settings, DateFormat.is24HourFormat(this)) { BatteryStatus.read(this) },
+        )[AmbientViewModel::class.java]
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val canShowOverLock = screenLock.canShowOverLockScreen()

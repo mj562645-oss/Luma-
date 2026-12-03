@@ -18,7 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -52,22 +52,22 @@ class WidgetsViewModelTest {
             readBattery = { batteryReads.incrementAndGet(); BatterySummary(50, false, false) },
             calendar = FakeCalendar(calendarReads),
         )
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("nothing is read while Home is not in front", 0, batteryReads.get())
 
         viewModel.show()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, batteryReads.get())
         assertTrue(viewModel.state.value.active)
         assertEquals(50, (viewModel.state.value.content["b"] as WidgetContent.Battery).summary.level)
 
         viewModel.hide()
-        advanceUntilIdle()
+        runCurrent()
         assertFalse(viewModel.state.value.active)
         val media = FakeMedia()
         val withMedia = viewModel(media = media)
         withMedia.show()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, media.listeners.get())
         withMedia.hide()
         assertEquals(0, media.listeners.get())
@@ -77,14 +77,14 @@ class WidgetsViewModelTest {
     fun `calendar widget says when access is missing instead of inventing events`() = runTest(dispatcher) {
         val denied = viewModel(calendarAccess = { false }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Secret")) })
         denied.show()
-        advanceUntilIdle()
+        runCurrent()
         val content = denied.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar
         assertFalse(content.accessGranted)
         assertTrue(content.lines.isEmpty())
 
         val granted = viewModel(calendarAccess = { true }, calendar = FakeCalendar(AtomicInteger()) { listOf(event("Standup")) })
         granted.show()
-        advanceUntilIdle()
+        runCurrent()
         val lines = (granted.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar).lines
         assertEquals("Standup", lines.single().title)
     }
@@ -104,22 +104,22 @@ class WidgetsViewModelTest {
             locale = { Locale.ENGLISH },
             newId = { "w${repository.saved.size + 1}" },
         )
-        advanceUntilIdle()
+        runCurrent()
 
         viewModel.add(WidgetKind.CLOCK, page = 0)
-        advanceUntilIdle()
+        runCurrent()
         viewModel.add(WidgetKind.BATTERY, page = 0)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, repository.saved.size)
         assertNull(viewModel.state.value.notice)
 
         viewModel.add(WidgetKind.CLOCK, page = 0) // 2 + 2 > 4 cells
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, repository.saved.size)
         assertNotNull(viewModel.state.value.notice)
 
         viewModel.remove(repository.saved.first().id)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, repository.saved.size)
         assertTrue(repository.deleted.contains("w1"))
     }
@@ -137,10 +137,10 @@ class WidgetsViewModelTest {
             dispatchers = TestDispatchers(dispatcher),
             newId = { "id" },
         )
-        advanceUntilIdle()
+        runCurrent()
 
         viewModel.add(WidgetKind.CLOCK, page = 1)
-        advanceUntilIdle()
+        runCurrent()
 
         val hosted = WidgetConfiguration(
             id = "appwidget:7",
@@ -155,9 +155,9 @@ class WidgetsViewModelTest {
         assertEquals(1, repository.saved.size)
 
         viewModel.remove(repository.saved.first().id)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(viewModel.place(hosted))
-        advanceUntilIdle()
+        runCurrent()
         val stored = repository.saved.single()
         assertEquals("appwidget:7", stored.id)
         assertEquals(HostedWidgetOptions.KIND, stored.kind)
@@ -173,18 +173,18 @@ class WidgetsViewModelTest {
             ),
         )
         val viewModel = viewModel(repository = repository)
-        advanceUntilIdle()
+        runCurrent()
 
         viewModel.resize("a") // 2 + 4 > 4
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, repository.saved.first { it.id == "a" }.widthCells)
         assertNotNull(viewModel.state.value.notice)
 
         viewModel.remove("b")
-        advanceUntilIdle()
+        runCurrent()
         viewModel.consumeNotice()
         viewModel.resize("a")
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(4, repository.saved.first { it.id == "a" }.widthCells)
         assertNull(viewModel.state.value.notice)
     }
