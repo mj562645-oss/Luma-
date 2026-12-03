@@ -100,24 +100,23 @@ jobs:
               recent = collections.deque(maxlen=6)
               for l in open(f, errors="replace"):
                   l = l.rstrip()
-                  if l.startswith("e: ") or not l.strip():
-                      continue
-                  mt = re.search(r"^> Task :(\S+):testDebugUnitTest FAILED", l)
-                  if mt:
-                      before.setdefault(f + " " + mt.group(1), []).extend(list(recent)[-4:])
-                  recent.append(l[:150])
                   m = err.match(l)
                   if m:
                       per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
                   elif pat.search(l) or l.startswith("e: ") or ": error:" in l:
                       per.setdefault("* gradle", []).append(l[:170])
+                  if not l.strip() or l.startswith("e: "):
+                      continue
+                  mt = re.search(r"^> Task :(\S+):testDebugUnitTest FAILED", l)
+                  if mt:
+                      before.setdefault(f + " " + mt.group(1), []).extend(list(recent)[-4:])
+                  recent.append(l[:150])
               if per:
                   lines.append("### " + f)
                   for mod, hits in per.items():
                       lines.append("## " + mod + f"  ({len(hits)} lines)")
                       lines += ["  " + h for h in (hits[:16] if mod == "* gradle" else hits[:6])]
           # A test whose last logged event is STARTED never finished: name it.
-          
           last = collections.OrderedDict()
           ev = re.compile(r"^\s*([\w.]+) > (.+?) (STARTED|PASSED|FAILED|SKIPPED)\s*$")
           unfinished = collections.OrderedDict()
@@ -154,8 +153,8 @@ jobs:
                   if bad is None:
                       continue
                   text = bad.text or ""
-                  m = re.search(r"com\.luma[^\n]*?\(([A-Za-z0-9_]+\.kt:\d+)\)", text)
-                  where = " @" + m.group(1) if m else ""
+                  frames = re.findall(r"com\.luma[^\n]*?\(([A-Za-z0-9_]+\.kt:\d+)\)", text)
+                  where = " @" + frames[-1] if frames else ""
                   msg = (bad.get("message") or text.strip().splitlines()[0:1] or [""])[:110]
                   failed.setdefault(mod, []).append(tc.get("classname", "?").split(".")[-1] + "." + tc.get("name", "?") + " " + msg + where)
           if failed:

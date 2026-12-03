@@ -349,7 +349,7 @@ object LumaGraph {
     /** Phase 10. The Lock screen page reads the device through [screenLock]; the one preference it owns is the Ambient over-lock choice. */
     fun lockScreenViewModelFactory(): ViewModelProvider.Factory = LockScreenViewModel.factory(
         ambient = settings.settings.map { it.ambient },
-        setShowOverLock = { show -> settings.setAmbientShowOverLock(show) },
+        writeShowOverLock = { show -> settings.setAmbientShowOverLock(show) },
         readStatus = {
             LockScreenStatus(
                 deviceSecure = screenLock.isDeviceSecure(),

@@ -32,7 +32,7 @@ class LockScreenViewModelTest {
         var reads = 0
         val viewModel = LockScreenViewModel(
             ambient = MutableStateFlow(AmbientSettings()),
-            setShowOverLock = {},
+            writeShowOverLock = {},
             readStatus = { reads++; status },
             dispatchers = TestDispatchers(dispatcher),
         )
@@ -57,7 +57,7 @@ class LockScreenViewModelTest {
         val writes = mutableListOf<Boolean>()
         val viewModel = LockScreenViewModel(
             ambient = ambient,
-            setShowOverLock = { writes += it },
+            writeShowOverLock = { writes += it },
             readStatus = { LockScreenStatus(canShowOverLock = true) },
             dispatchers = TestDispatchers(dispatcher),
         )
@@ -77,7 +77,7 @@ class LockScreenViewModelTest {
     fun `a notice is shown once`() = runTest(dispatcher) {
         val viewModel = LockScreenViewModel(
             ambient = MutableStateFlow(AmbientSettings()),
-            setShowOverLock = {},
+            writeShowOverLock = {},
             readStatus = { LockScreenStatus() },
             dispatchers = TestDispatchers(dispatcher),
         )

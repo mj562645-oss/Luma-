@@ -87,6 +87,9 @@ class WidgetsViewModelTest {
         runCurrent()
         val lines = (granted.state.value.content[WidgetKind.CALENDAR.name] as WidgetContent.Calendar).lines
         assertEquals("Standup", lines.single().title)
+        // Home goes away: the minute tickers stop, as they do in the app.
+        denied.hide()
+        granted.hide()
     }
 
     @Test(timeout = 20_000)

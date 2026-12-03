@@ -42,7 +42,7 @@ data class LockScreenUiState(
  */
 class LockScreenViewModel(
     ambient: Flow<AmbientSettings>,
-    private val setShowOverLock: suspend (Boolean) -> Unit,
+    private val writeShowOverLock: suspend (Boolean) -> Unit,
     private val readStatus: () -> LockScreenStatus,
     private val dispatchers: DispatcherProvider,
 ) : ViewModel() {
@@ -66,7 +66,9 @@ class LockScreenViewModel(
     }
 
     fun setShowOverLock(show: Boolean) {
-        viewModelScope.launch { setShowOverLock(show) }
+        // Not `setShowOverLock(show)` inside the lambda: that resolves to this very function
+        // (a member beats the invoke convention) and would launch itself forever.
+        viewModelScope.launch { writeShowOverLock(show) }
     }
 
     fun notify(text: String) = _state.update { it.copy(notice = text) }
@@ -76,11 +78,11 @@ class LockScreenViewModel(
     companion object {
         fun factory(
             ambient: Flow<AmbientSettings>,
-            setShowOverLock: suspend (Boolean) -> Unit,
+            writeShowOverLock: suspend (Boolean) -> Unit,
             readStatus: () -> LockScreenStatus,
             dispatchers: DispatcherProvider,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LockScreenViewModel(ambient, setShowOverLock, readStatus, dispatchers) }
+            initializer { LockScreenViewModel(ambient, writeShowOverLock, readStatus, dispatchers) }
         }
     }
 }
