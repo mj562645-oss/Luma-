@@ -174,8 +174,30 @@ jobs:
               for mod, hits in failed.items():
                   lines.append("## " + mod + f"  ({len(hits)} failing)")
                   lines += ["  " + h for h in hits[:8]]
+          # Lint errors come from the XML reports, not the log.
+          lint = collections.OrderedDict()
+          for p in glob.glob("**/build/reports/lint-results-debug.xml", recursive=True):
+              mod = ":" + p.split("/build/")[0].replace("/", ":")
+              try:
+                  root = ET.parse(p).getroot()
+              except ET.ParseError:
+                  continue
+              for issue in root.iter("issue"):
+                  if issue.get("severity") not in ("Error", "Fatal"):
+                      continue
+                  loc = issue.find("location")
+                  where = ""
+                  if loc is not None:
+                      f = loc.get("file", "").split("/")[-1]
+                      where = f" ({f}:{loc.get('line', '?')})"
+                  lint.setdefault(mod, []).append(issue.get("id", "?") + ": " + (issue.get("message") or "")[:120] + where)
+          if lint:
+              lines.append("### lint errors")
+              for mod, hits in lint.items():
+                  lines.append("## " + mod + f"  ({len(hits)})")
+                  lines += ["  " + h for h in hits[:8]]
           esc = lambda l: l.replace("%", "%25").replace("\r", "%0D").replace(":", "%3A").replace(",", "%2C")
-          print("%0D%0A".join(esc(l) for l in lines[:100]))
+          print("%0D%0A".join(esc(l) for l in lines[:120]))
           PY_ANN
           )
           [ -n "$ann" ] && echo "::error title=Gradle reported::$ann::" || echo "::notice::no Gradle error lines found in logs"
