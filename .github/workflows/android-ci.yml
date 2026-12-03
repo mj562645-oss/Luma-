@@ -57,12 +57,15 @@ jobs:
       # Each Gradle step keeps its full log in the workspace so the summariser can quote
       # the error lines (the raw job log needs a GitHub login to read).
       - name: Unit tests
+        timeout-minutes: 45
         run: ./gradlew testDebugUnitTest --continue --stacktrace 2>&1 | tee unit-tests.log
 
       - name: Assemble debug APKs
+        timeout-minutes: 40
         run: ./gradlew assembleDebug --continue --stacktrace 2>&1 | tee assemble.log
 
       - name: Lint
+        timeout-minutes: 40
         run: ./gradlew lintDebug --continue --stacktrace 2>&1 | tee lint.log
 
       - name: Summarise results
@@ -105,6 +108,25 @@ jobs:
                   for mod, hits in per.items():
                       lines.append("## " + mod + f"  ({len(hits)} lines)")
                       lines += ["  " + h for h in hits[:6]]
+          # A test whose last logged event is STARTED never finished: name it.
+          last = collections.OrderedDict()
+          ev = re.compile(r"^\s*([\w.]+) > (.+?) (STARTED|PASSED|FAILED|SKIPPED)\s*$")
+          unfinished = collections.OrderedDict()
+          for f in ("unit-tests.log", "assemble.log", "lint.log"):
+              if not os.path.exists(f):
+                  continue
+              for l in open(f, errors="replace"):
+                  m = ev.match(l)
+                  if m:
+                      last[(m.group(1), m.group(2))] = m.group(3)
+          for (cls, name), event in last.items():
+              if event == "STARTED":
+                  unfinished.setdefault(cls, []).append(name)
+          if unfinished:
+              lines.append("### tests that never finished (timed out)")
+              for cls, names in list(unfinished.items())[:8]:
+                  lines.append("## " + cls + f"  ({len(names)})")
+                  lines += ["  " + n[:150] for n in names[:5]]
           failed = collections.OrderedDict()
           for p in glob.glob("**/build/test-results/testDebugUnitTest/*.xml", recursive=True):
               mod = ":" + p.split("/build/")[0].replace("/", ":")
