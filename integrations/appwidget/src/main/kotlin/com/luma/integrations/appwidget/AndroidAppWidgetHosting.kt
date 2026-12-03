@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import com.luma.core.common.log.LumaLog
@@ -48,7 +49,12 @@ class AndroidAppWidgetHosting(
                 packageName = provider.packageName,
                 appLabel = appLabel,
                 label = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(provider.shortClassName),
-                description = runCatching { info.loadDescription(context)?.toString() }.getOrNull(),
+                // loadDescription() exists only from Android 12; older releases simply show no description.
+                description = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { info.loadDescription(context)?.toString() }.getOrNull()
+                } else {
+                    null
+                },
                 minWidthDp = HostedWidgetSizing.heightDp(info.minWidth, density),
                 minHeightDp = HostedWidgetSizing.heightDp(info.minHeight, density),
                 needsConfiguration = info.configure != null,

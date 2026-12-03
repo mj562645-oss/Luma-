@@ -1,5 +1,6 @@
 package com.luma.integrations.android
 
+import android.annotation.SuppressLint
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -30,6 +31,8 @@ class AndroidForegroundAppTracker(
 
     private val appContext: Context = context.applicationContext
 
+    @SuppressLint("MissingPermission") // Usage access is a special app access granted in Settings, not a runtime
+    // permission lint can see granted; without it queryEvents throws SecurityException, caught below.
     override suspend fun foregroundApp(): ForegroundApp? = withContext(dispatchers.io) {
         val usageStats = appContext.getSystemService(UsageStatsManager::class.java)
             ?: return@withContext null

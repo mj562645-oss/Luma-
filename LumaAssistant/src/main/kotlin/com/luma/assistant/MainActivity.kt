@@ -107,7 +107,7 @@ private fun AssistantStatusScreen(context: Context) {
             rows = listOf(
                 "1" to "Install Luma OS and Luma Assistant signed with the same certificate.",
                 "2" to "Luma OS binds explicitly; the assistant never self-starts.",
-                "3" to "Untrusted callers are refused at bind time.",
+                "3" to "Every message is checked against the trusted certificate; others get UNSAUTHORISED.",
             ),
         )
 

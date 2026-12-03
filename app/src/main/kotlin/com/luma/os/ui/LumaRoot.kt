@@ -138,9 +138,8 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
         RenderingProfileRecommender.recommend(capabilities)
     }
 
-    val settings by repository.settings
-        .map { it as LumaSettings? }
-        .collectAsStateWithLifecycle(initialValue = null)
+    val settingsFlow = remember(repository) { repository.settings.map { it as LumaSettings? } }
+    val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
     val current = settings
 
     val darkTheme = when (current?.appearance?.themeMode ?: ThemeMode.SYSTEM) {

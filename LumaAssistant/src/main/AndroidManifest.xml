@@ -18,6 +18,8 @@
       through the AlarmClock contract (normal permission, the clock app confirms).
     -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only the flashlight LED is driven; a device without a camera must still install. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!--

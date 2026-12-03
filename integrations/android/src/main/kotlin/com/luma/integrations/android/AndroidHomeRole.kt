@@ -38,15 +38,9 @@ class AndroidHomeRole(context: Context) : HomeRoleChecker {
     )
 
     fun isDefaultHome(): Boolean {
-        val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appContext.getSystemService(RoleManager::class.java)
-        } else {
-            null
-        }
-        return when {
-            roleManager != null -> runCatching { roleManager.isRoleHeld(RoleManager.ROLE_HOME) }.getOrDefault(false)
-            else -> homeIntentResolvesToLuma()
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return homeIntentResolvesToLuma()
+        val roleManager = appContext.getSystemService(RoleManager::class.java) ?: return homeIntentResolvesToLuma()
+        return runCatching { roleManager.isRoleHeld(RoleManager.ROLE_HOME) }.getOrDefault(false)
     }
 
     /** Android 10+: the system intent that asks the user to grant the HOME role. */

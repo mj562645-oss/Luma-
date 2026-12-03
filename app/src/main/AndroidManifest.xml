@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
       Required to bind Luma Assistant's protected service. It is a signature-level
@@ -47,7 +48,10 @@
       Granted as a special app access from system Settings. Luma reads only event types
       and package names from Usage Stats — never event details or screen content.
     -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- Lint calls this system-only; it is in fact the "Usage access" special app access the user grants in Settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <!--
       Control Center (Phase 5.1), optional: Android requires the camera permission to switch
@@ -56,6 +60,8 @@
       declaring it — Android auto-denies an undeclared runtime permission.)
     -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only the flashlight LED is driven; a device without a camera must still install. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!--
       Widgets (Phase 5.4), optional: lets the Calendar widget show upcoming event titles and

@@ -4,7 +4,6 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -34,11 +33,11 @@ import com.luma.assistant.rules.Execution
  *     but protected by the `signature`-level permission
  *     `com.luma.assistant.permission.BIND_ASSISTANT_SERVICE`, declared in this APK. Only
  *     an APK signed with the same certificate can bind at all.
- *  2. **Bind-time identity check.** `Binder.getCallingUid()` is only valid *during* a
- *     binder transaction, so the caller is verified in [onBind] — the one place the
- *     assistant can see who is asking. An untrusted bind is answered with `null`, which
- *     denies the client any messenger at all. Every later message therefore comes from a
- *     client that already passed this check.
+ *  2. **Per-message identity check.** The caller is NOT checked in `onBind`: the system
+ *     binds on the client's behalf, so there the binder identity is this process's own.
+ *     The framework stamps every `Message` with `sendingUid` (`Binder.getCallingUid()`
+ *     read *inside* the client's transaction), so each message is authenticated when it
+ *     is handled and an untrusted one is answered with `UNAUTHORISED`.
  *  3. **Allowlist + validation.** Only actions on the [AssistantContract] allowlist are
  *     accepted, and each payload is validated by [AssistantRequestValidator] before it is
  *     interpreted.
@@ -75,6 +74,24 @@ class LumaAssistantService : Service() {
     private val executor by lazy { AssistantExecutor(applicationContext) }
 
     private val handler = Handler(Looper.getMainLooper()) { message ->
+        handle(message)
+        true
+    }
+
+    /**
+     * Authenticates the caller, then dispatches. [android.os.Message.sendingUid] is the one
+     * trustworthy identity available here: the framework fills it with `Binder.getCallingUid()`
+     * while the client's transaction is still in progress. Anything else (including -1, which
+     * means the message was not posted through a `Messenger`) is refused with a proper
+     * `UNAUTHORISED` response so the client can show why.
+     */
+    private fun handle(message: android.os.Message) {
+        val sender = message.sendingUid
+        if (!isUidTrusted(sender)) {
+            LumaLog.w(TAG, "Refusing message from uid $sender: not signed with a trusted certificate")
+            respond(message, AssistantResponse.unauthorised(message.data.getString(AssistantContract.KEY_REQUEST_ID).orEmpty()))
+            return
+        }
         when (message.what) {
             AssistantContract.MSG_PING -> respond(
                 message,
@@ -90,7 +107,6 @@ class LumaAssistantService : Service() {
 
             else -> LumaLog.w(TAG, "Unknown message type ${message.what} ignored")
         }
-        true
     }
 
     private val messenger = Messenger(handler)
@@ -102,19 +118,11 @@ class LumaAssistantService : Service() {
     }
 
     /**
-     * Verifies the caller and hands over the messenger.
-     *
-     * Returning `null` denies the binding outright. This is the only point at which the
-     * caller's binder identity is trustworthy, so this is where the check lives.
+     * Hands over the messenger. The caller is deliberately not verified here: in `onBind` the
+     * binder identity is this process's own (the system binds on the client's behalf), so a
+     * check here would only ever see ourselves. See [handle] for where the caller is checked.
      */
-    override fun onBind(intent: Intent?): IBinder? {
-        val callingUid = Binder.getCallingUid()
-        if (!isUidTrusted(callingUid)) {
-            LumaLog.w(TAG, "Refusing to bind: uid $callingUid is not signed with a trusted certificate")
-            return null
-        }
-        return messenger.binder
-    }
+    override fun onBind(intent: Intent?): IBinder? = messenger.binder
 
     private fun replyWithCapabilities(message: android.os.Message) {
         val requestId = message.data.getString(AssistantContract.KEY_REQUEST_ID).orEmpty()

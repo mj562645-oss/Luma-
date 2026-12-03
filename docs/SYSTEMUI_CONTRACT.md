@@ -63,7 +63,7 @@ decided by this codebase:
    `:integrations:system-ui` and implements `SystemUiHooks` for real, inside SystemUI's
    process or a privileged companion.
 2. A **versioned IPC contract** for the material handshake, modelled on
-   `assistant:contract`: typed, allowlisted, validated, signature-checked at bind time.
+   `assistant:contract`: typed, allowlisted, validated, signature-checked on every message.
    The ordinary Luma OS APK would talk to it only through that contract and would show
    SystemUI capabilities as unavailable whenever the peer is missing — the same way the
    assistant's capabilities are shown.
