@@ -151,51 +151,11 @@ fun LumaRoot(initialDestination: SettingsDestination? = null) {
 
     val assistant = LumaGraph.assistant
 
-    // Whether exact alarms are allowed can only change in system Settings, so it is
-    // re-read whenever Luma comes back to the front rather than observed.
-    var exactAlarms by remember { mutableStateOf(LumaGraph.exactAlarms.capability()) }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) exactAlarms = LumaGraph.exactAlarms.capability()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     DisposableEffect(assistant) {
         assistant.connect()
         onDispose { assistant.disconnect() }
     }
     val assistantStatus by assistant.status.collectAsStateWithLifecycle()
-    var assistantReply by remember { mutableStateOf<String?>(null) }
-    var assistantConfirmation by remember { mutableStateOf<String?>(null) }
-    var assistantBusy by remember { mutableStateOf(false) }
-    var assistantPending by remember { mutableStateOf<String?>(null) }
-    val askAssistant: (String, Boolean) -> Unit = { text, confirmed ->
-        scope.launch {
-            assistantBusy = true
-            val response = LumaGraph.askAssistant(text, confirmed)
-            assistantBusy = false
-            when {
-                response == null -> {
-                    assistantReply = "Luma Assistant did not answer. Is it installed and paired with this build?"
-                    assistantConfirmation = null
-                }
-                response.status == com.luma.assistant.contract.AssistantStatus.OK -> {
-                    assistantReply = response.message ?: "Done"
-                    assistantConfirmation = null
-                }
-                response.status == com.luma.assistant.contract.AssistantStatus.REQUIRES_CONFIRMATION -> {
-                    assistantPending = text
-                    assistantConfirmation = response.message ?: "Continue?"
-                }
-                else -> {
-                    assistantReply = response.message ?: "Luma Assistant could not do that."
-                    assistantConfirmation = null
-                }
-            }
-        }
-    }
 
     LumaTheme(
         darkTheme = darkTheme,
@@ -270,6 +230,48 @@ private fun MainShell(
     }
     val scope = rememberCoroutineScope()
     val repository = LumaGraph.settings
+
+    // Exact-alarm access and the assistant conversation belong to the shell: only it shows them.
+    // Whether exact alarms are allowed can only change in system Settings, so it is
+    // re-read whenever Luma comes back to the front rather than observed.
+    var exactAlarms by remember { mutableStateOf(LumaGraph.exactAlarms.capability()) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) exactAlarms = LumaGraph.exactAlarms.capability()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var assistantReply by remember { mutableStateOf<String?>(null) }
+    var assistantConfirmation by remember { mutableStateOf<String?>(null) }
+    var assistantBusy by remember { mutableStateOf(false) }
+    var assistantPending by remember { mutableStateOf<String?>(null) }
+    val askAssistant: (String, Boolean) -> Unit = { text, confirmed ->
+        scope.launch {
+            assistantBusy = true
+            val response = LumaGraph.askAssistant(text, confirmed)
+            assistantBusy = false
+            when {
+                response == null -> {
+                    assistantReply = "Luma Assistant did not answer. Is it installed and paired with this build?"
+                    assistantConfirmation = null
+                }
+                response.status == com.luma.assistant.contract.AssistantStatus.OK -> {
+                    assistantReply = response.message ?: "Done"
+                    assistantConfirmation = null
+                }
+                response.status == com.luma.assistant.contract.AssistantStatus.REQUIRES_CONFIRMATION -> {
+                    assistantPending = text
+                    assistantConfirmation = response.message ?: "Continue?"
+                }
+                else -> {
+                    assistantReply = response.message ?: "Luma Assistant could not do that."
+                    assistantConfirmation = null
+                }
+            }
+        }
+    }
 
     var apps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var permissionStates by remember { mutableStateOf<List<PermissionState>>(emptyList()) }

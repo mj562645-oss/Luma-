@@ -156,6 +156,10 @@ jobs:
                   frames = re.findall(r"com\.luma[^\n]*?\(([A-Za-z0-9_]+\.kt:\d+)\)", text)
                   where = " @" + frames[-1] if frames else ""
                   msg = (bad.get("message") or text.strip().splitlines()[0:1] or [""])[:110]
+                  # For a stall, the library frames right under the test are the tell.
+                  tail = [l.strip() for l in text.splitlines() if l.strip().startswith("at ") and "org.junit" not in l and "java.base/" not in l and "jdk.internal" not in l][:3]
+                  if tail and "timed out" in msg:
+                      where += " | " + " ; ".join(t.replace("at ", "", 1)[:70] for t in tail)
                   failed.setdefault(mod, []).append(tc.get("classname", "?").split(".")[-1] + "." + tc.get("name", "?") + " " + msg + where)
           if failed:
               lines.append("### failed test cases")
