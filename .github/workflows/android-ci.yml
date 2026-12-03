@@ -1,0 +1,204 @@
+name: Android CI
+
+# This repository's Actions policy only permits actions owned by the repository owner,
+# so this workflow deliberately uses NO third-party actions: every step is a plain
+# `run:` on GitHub's ubuntu-latest image, which already ships Temurin JDK 17 and the
+# Android SDK (platform android-36, build-tools 36.0.0). Nothing is downloaded except
+# the Gradle distribution the wrapper asks for.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g
+
+defaults:
+  run:
+    # `bash` is run with `-eo pipefail`, so a Gradle failure behind `| tee` still fails the step.
+    shell: bash
+
+jobs:
+  build:
+    name: Build, test and lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        run: |
+          # GITHUB_REF is refs/heads/<branch> for push/dispatch and refs/pull/<n>/merge
+          # for pull_request (GITHUB_SHA alone is not fetchable for the latter).
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "${GITHUB_REF}" || git fetch -q --depth 1 origin "${GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
+
+      - name: Select JDK 17 and show toolchain
+        run: |
+          # The image's machine-level variable is not visible to the `env` context, so it
+          # is passed to later steps through GITHUB_ENV (falls back to the image default).
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64 (image default: $JAVA_HOME)"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          java -version
+          ./gradlew --version
+
+      # Each Gradle step keeps its full log in the workspace so the summariser can quote
+      # the error lines (the raw job log needs a GitHub login to read).
+      - name: Unit tests
+        timeout-minutes: 45
+        run: ./gradlew testDebugUnitTest --continue --stacktrace 2>&1 | tee unit-tests.log
+
+      - name: Assemble debug APKs
+        timeout-minutes: 40
+        run: ./gradlew assembleDebug --continue --stacktrace 2>&1 | tee assemble.log
+
+      - name: Lint
+        timeout-minutes: 40
+        run: ./gradlew lintDebug --continue --stacktrace 2>&1 | tee lint.log
+
+      - name: Summarise results
+        if: always()
+        # `set +e`: this step only reports; every grep is allowed to find nothing.
+        run: |
+          set +e
+          python3 -c '
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob("**/build/test-results/testDebugUnitTest/*.xml", recursive=True):
+              r = ET.parse(p).getroot()
+              t += int(r.get("tests", 0)); f += int(r.get("failures", 0))
+              e += int(r.get("errors", 0)); s += int(r.get("skipped", 0))
+          print(f"## Unit tests\n{t} tests, {f} failures, {e} errors, {s} skipped")
+          ' >> "$GITHUB_STEP_SUMMARY"
+          { echo "## APKs"; find app/build/outputs LumaAssistant/build/outputs -name '*.apk' 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Lint reports"; find . -path '*/build/reports/lint-results-debug.*' 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          # The saved Gradle logs, grouped by module (compile errors) and by Gradle's own
+          # failure summary — as ONE error annotation, which is readable through the API
+          # without a GitHub login. Python does the escaping the workflow-command syntax needs.
+          ann=$(python3 - <<'PY_ANN'
+          import os, re, glob, collections, xml.etree.ElementTree as ET
+          err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
+          pat = re.compile(r"What went wrong|Execution failed for task|Could not (resolve|GET|download|find|read)|Failed to|FAILURE:|Where:|Try:|Run with|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
+          lines = []
+          before = collections.OrderedDict()
+          for f in ("unit-tests.log", "assemble.log", "lint.log"):
+              if not os.path.exists(f):
+                  continue
+              per = collections.OrderedDict()
+              recent = collections.deque(maxlen=6)
+              following = 0  # lines that follow "* What went wrong:" are quoted verbatim
+              for l in open(f, errors="replace"):
+                  l = l.rstrip()
+                  if following > 0:
+                      following -= 1
+                      if l.strip():
+                          per.setdefault("* gradle", []).append("    " + l.strip()[:160])
+                          continue
+                  if l.startswith("* What went wrong:"):
+                      following = 8
+                  m = err.match(l)
+                  if m:
+                      per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
+                  elif pat.search(l) or l.startswith("e: ") or ": error:" in l:
+                      per.setdefault("* gradle", []).append(l[:170])
+                  if not l.strip() or l.startswith("e: "):
+                      continue
+                  mt = re.search(r"^> Task :(\S+):testDebugUnitTest FAILED", l)
+                  if mt:
+                      before.setdefault(f + " " + mt.group(1), []).extend(list(recent)[-4:])
+                  recent.append(l[:150])
+              if per:
+                  lines.append("### " + f)
+                  for mod, hits in per.items():
+                      lines.append("## " + mod + f"  ({len(hits)} lines)")
+                      lines += ["  " + h for h in (hits[:16] if mod == "* gradle" else hits[:6])]
+          # A test whose last logged event is STARTED never finished: name it.
+          last = collections.OrderedDict()
+          ev = re.compile(r"^\s*([\w.]+) > (.+?) (STARTED|PASSED|FAILED|SKIPPED)\s*$")
+          unfinished = collections.OrderedDict()
+          for f in ("unit-tests.log", "assemble.log", "lint.log"):
+              if not os.path.exists(f):
+                  continue
+              for l in open(f, errors="replace"):
+                  m = ev.match(l)
+                  if m:
+                      last[(m.group(1), m.group(2))] = m.group(3)
+          for (cls, name), event in last.items():
+              if event == "STARTED":
+                  unfinished.setdefault(cls, []).append(name)
+          if unfinished:
+              lines.append("### tests that never finished (timed out)")
+              for cls, names in list(unfinished.items())[:8]:
+                  lines.append("## " + cls + f"  ({len(names)})")
+                  lines += ["  " + n[:150] for n in names[:5]]
+          if before:
+              lines.append("### output right before a failed test task")
+              for key, hits in list(before.items())[:4]:
+                  lines.append("## " + key)
+                  lines += ["  " + h for h in hits]
+          
+          failed = collections.OrderedDict()
+          for p in glob.glob("**/build/test-results/testDebugUnitTest/*.xml", recursive=True):
+              mod = ":" + p.split("/build/")[0].replace("/", ":")
+              try:
+                  root = ET.parse(p).getroot()
+              except ET.ParseError:
+                  continue
+              for tc in root.iter("testcase"):
+                  bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
+                  if bad is None:
+                      continue
+                  text = bad.text or ""
+                  frames = re.findall(r"com\.luma[^\n]*?\(([A-Za-z0-9_]+\.kt:\d+)\)", text)
+                  where = " @" + frames[-1] if frames else ""
+                  msg = (bad.get("message") or text.strip().splitlines()[0:1] or [""])[:110]
+                  # For a stall, the library frames right under the test are the tell.
+                  tail = [l.strip() for l in text.splitlines() if l.strip().startswith("at ") and "org.junit" not in l and "java.base/" not in l and "jdk.internal" not in l][:3]
+                  if tail and "timed out" in msg:
+                      where += " | " + " ; ".join(t.replace("at ", "", 1)[:70] for t in tail)
+                  failed.setdefault(mod, []).append(tc.get("classname", "?").split(".")[-1] + "." + tc.get("name", "?") + " " + msg + where)
+          if failed:
+              lines.append("### failed test cases")
+              for mod, hits in failed.items():
+                  lines.append("## " + mod + f"  ({len(hits)} failing)")
+                  lines += ["  " + h for h in hits[:8]]
+          # Lint errors come from the XML reports, not the log.
+          lint = collections.OrderedDict()
+          for p in glob.glob("**/build/reports/lint-results-debug.xml", recursive=True):
+              mod = ":" + p.split("/build/")[0].replace("/", ":")
+              try:
+                  root = ET.parse(p).getroot()
+              except ET.ParseError:
+                  continue
+              for issue in root.iter("issue"):
+                  if issue.get("severity") not in ("Error", "Fatal"):
+                      continue
+                  loc = issue.find("location")
+                  where = ""
+                  if loc is not None:
+                      f = loc.get("file", "").split("/")[-1]
+                      where = f" ({f}:{loc.get('line', '?')})"
+                  lint.setdefault(mod, []).append(issue.get("id", "?") + ": " + (issue.get("message") or "")[:120] + where)
+          if lint:
+              lines.append("### lint errors")
+              for mod, hits in lint.items():
+                  lines.append("## " + mod + f"  ({len(hits)})")
+                  lines += ["  " + h for h in hits[:8]]
+          esc = lambda l: l.replace("%", "%25").replace("\r", "%0D").replace(":", "%3A").replace(",", "%2C")
+          print("%0D%0A".join(esc(l) for l in lines[:120]))
+          PY_ANN
+          )
+          [ -n "$ann" ] && echo "::error title=Gradle reported::$ann::" || echo "::notice::no Gradle error lines found in logs"
+          exit 0

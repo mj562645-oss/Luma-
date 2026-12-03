@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Luma" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/luma_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!--
+      Luma's Home activity. windowShowWallpaper lets the device's live wallpaper show
+      through behind the launcher (the "Device wallpaper" option), which needs a fully
+      transparent window; with Luma's own wallpaper the activity paints its Aurora
+      backdrop over the whole window instead, so nothing of the wallpaper shows.
+    -->
+    <style name="Theme.Luma.Launcher" parent="Theme.Luma">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

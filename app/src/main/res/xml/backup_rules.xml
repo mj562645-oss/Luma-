@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud backup for Android 11 and lower. The include list is exhaustive, so the keystore-backed
+     luma_secure_store.xml (and everything else not listed) is never backed up. -->
+<full-backup-content>
+    <include domain="file" path="datastore/luma_settings.preferences_pb" />
+    <include domain="database" path="luma-os.db" />
+</full-backup-content>

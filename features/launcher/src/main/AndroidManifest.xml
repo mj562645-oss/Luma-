@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Luma's home screen must be able to list and open every installed app. The MAIN/LAUNCHER
+      <queries> declared by :integrations:android already makes launchable apps visible; a
+      launcher additionally needs this so that apps hidden from launcher-intent resolution,
+      disabled components and icon lookups never fail silently. Google Play permits
+      QUERY_ALL_PACKAGES for apps that function as the default Home (the "launcher" core
+      functionality case); Luma uses it for nothing else and has no network access.
+    -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+</manifest>

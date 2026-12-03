@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The policies Luma's device admin requests. Exactly one: force-lock, which is what
+  DevicePolicyManager.lockNow() requires. Nothing about passwords, wiping, cameras or
+  keyguard features is requested, so the system's activation screen lists only this.
+-->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
+</device-admin>

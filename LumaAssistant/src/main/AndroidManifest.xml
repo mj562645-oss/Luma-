@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Luma Assistant is a separate APK. The bound service is exported because another
+      process must be able to bind it, and it is protected by this signature-level
+      permission: only an APK signed with the same certificate can bind.
+    -->
+    <permission
+        android:name="com.luma.assistant.permission.BIND_ASSISTANT_SERVICE"
+        android:description="@string/permission_bind_assistant_description"
+        android:label="@string/permission_bind_assistant_label"
+        android:protectionLevel="signature" />
+
+    <!--
+      Phase 6.2: the assistant switches the flashlight LED itself (Android requires CAMERA for
+      setTorchMode; the assistant never opens a preview) and hands alarms to the clock app
+      through the AlarmClock contract (normal permission, the clock app confirms).
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only the flashlight LED is driven; a device without a camera must still install. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
+      Deliberately absent: RECORD_AUDIO, INTERNET, WAKE_LOCK, FOREGROUND_SERVICE,
+      SYSTEM_ALERT_WINDOW and BIND_ACCESSIBILITY_SERVICE. None of them are needed by the
+      Phase 1 assistant, so none of them are requested.
+    -->
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LumaAssistant">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          The assistant side of the versioned IPC contract. `exported="true"` is required
+          for Luma OS to bind from its own process; `android:permission` restricts binding
+          to same-signature packages, and LumaAssistantService.onBind verifies the caller's
+          signing certificate a second time.
+        -->
+        <service
+            android:name=".ipc.LumaAssistantService"
+            android:exported="true"
+            android:permission="com.luma.assistant.permission.BIND_ASSISTANT_SERVICE">
+            <intent-filter>
+                <action android:name="com.luma.assistant.action.BIND" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

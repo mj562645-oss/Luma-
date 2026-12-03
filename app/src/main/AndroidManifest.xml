@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Required to bind Luma Assistant's protected service. It is a signature-level
+      permission declared by the assistant APK; if the assistant is not installed, or is
+      signed with a different certificate, binding simply fails and Luma OS reports the
+      assistant as unavailable.
+    -->
+    <uses-permission android:name="com.luma.assistant.permission.BIND_ASSISTANT_SERVICE" />
+
+    <!-- Package visibility for API 30+: Luma OS binds the assistant by explicit component. -->
+    <queries>
+        <package android:name="com.luma.assistant" />
+
+        <!--
+          Launcher (Phase 4). MAIN/LAUNCHER lists the apps the home screen shows;
+          MAIN/HOME lets the pre-Android-10 default-Home check resolve honestly when a
+          device has no RoleManager. QUERY_ALL_PACKAGES comes from :features:launcher
+          (declared there with its rationale) and merges in: a home screen must see every
+          installed app, including those without a launcher icon; Luma has no network
+          permission, so the list can never leave the device.
+        -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
+    <!--
+      Glass Layer (Phase 3): Luma's own floating controls over other apps. The window is
+      exactly the size of the controls, FLAG_NOT_TOUCH_MODAL and FLAG_NOT_FOCUSABLE, so it
+      never covers another app's interactive controls and never captures screen content.
+      Android only lets it draw once the user has granted this on the "Display over other
+      apps" screen, which Luma links to from Settings → App Glass; without the grant the
+      controls stay hidden and Luma says so.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
+      Glass Layer (Phase 3), optional: lets Luma learn which app is in front so the
+      floating controls can hide over apps the user excluded and apply a per-app preset.
+      Granted as a special app access from system Settings. Luma reads only event types
+      and package names from Usage Stats — never event details or screen content.
+    -->
+    <!-- Lint calls this system-only; it is in fact the "Usage access" special app access the user grants in Settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
+      Control Center (Phase 5.1), optional: Android requires the camera permission to switch
+      the flashlight LED on. Asked for only when the user taps the flashlight tile; Luma
+      never opens a camera preview. (Declared here since Phase 5.1 asked for it without
+      declaring it — Android auto-denies an undeclared runtime permission.)
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only the flashlight LED is driven; a device without a camera must still install. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!--
+      Widgets (Phase 5.4), optional: lets the Calendar widget show upcoming event titles and
+      times. Asked for only when the user adds a Calendar widget; events are read on-device
+      while that widget is on the Home screen and are never sent anywhere.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!--
+      Alarms (Phase 6), normal permission, no prompt: lets Luma hand an alarm or a timer to
+      the device's clock app through the public AlarmClock contract. The clock app shows its
+      own confirmation; Luma never creates one unseen. (The CreateAlarm action has used this
+      contract since Phase 1 without declaring the permission, which Android rejects.)
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
+      Lock screen (Phase 10): the device-admin receiver (declared by :integrations:android with
+      the force-lock policy only) is how Android lets an app lock the screen. It becomes
+      active only after the user accepts the system's own activation screen; until then
+      Luma reports Lock now as unavailable. BIND_DEVICE_ADMIN is not requested here — it is
+      the permission that guards the receiver, and only the system holds it.
+
+      Deliberately absent from this manifest: BIND_ACCESSIBILITY_SERVICE, RECORD_AUDIO,
+      INTERNET, WAKE_LOCK and FOREGROUND_SERVICE. Luma OS requests a permission only when
+      the feature that needs it is actually used, from the screen that needs it; none of
+      these is needed by anything built so far, and the Glass Layer runs no service.
+    -->
+
+    <application
+        android:name=".LumaApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Luma">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Luma's Home (Phase 4). MAIN/HOME/DEFAULT is what makes Luma eligible as the
+          default launcher: Android only offers it once the user picks it (via the HOME
+          role dialog on Android 10+, or Home settings before). The explicit action is
+          Luma's own contract (com.luma.os.action.HOME, package-bound) so Settings and
+          other Luma screens can open Home without relying on which launcher is default.
+          singleTask + stateNotNeeded: Home is the root of its task and can be recreated
+          by the system without saved state.
+        -->
+        <activity
+            android:name=".launcher.LauncherActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Luma.Launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.luma.os.action.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Luma's ambient clock (Phase 5). Not exported: only Luma's own surfaces start it.
+          It holds no wake lock; "keep screen on" is a window flag set only while it is
+          showing, and Android gives an app nothing once the screen is off — this is not
+          an always-on display and does not claim to be one.
+        -->
+        <activity
+            android:name=".ambient.AmbientActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Luma" />
+    </application>
+</manifest>

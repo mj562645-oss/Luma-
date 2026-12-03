@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Package visibility (API 30+): the compatibility scanner and the launcher's app
+      catalog enumerate and resolve applications with a launcher activity. Declaring the
+      intent here makes those apps visible to Luma without QUERY_ALL_PACKAGES; the
+      launcher module additionally declares that permission because a home screen must
+      be able to show every installed app, including ones a user hides from launcher
+      intents' resolution.
+    -->
+    <!-- Control Center (Phase 5): read Wi-Fi state (normal). Older releases also allow the
+         legacy Wi-Fi toggle; Android 10+ sends the user to the Wi-Fi panel instead. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Read Bluetooth on/off on Android 11 and older; newer releases hide it behind a
+         runtime permission Luma does not ask for, so the tile opens the Bluetooth panel. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Switch Do Not Disturb (total silence / off) once the user grants DND access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <!--
+      Lock screen (Phase 10): Luma's device admin, the only way Android lets an app lock
+      the screen (DevicePolicyManager.lockNow). Exported because the system must be able
+      to bind to it; BIND_DEVICE_ADMIN means only the system can — an app cannot request
+      that permission. The policy file asks for force-lock alone. Android shows its own
+      activation screen and lists that one policy; Luma never claims admin state the user
+      has not granted, and reports "Lock now unavailable" until they have.
+    -->
+    <application>
+        <receiver
+            android:name=".LumaDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/luma_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+</manifest>

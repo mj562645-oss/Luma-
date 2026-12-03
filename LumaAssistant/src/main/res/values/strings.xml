@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Luma Assistant</string>
+    <string name="permission_bind_assistant_label">Bind to Luma Assistant</string>
+    <string name="permission_bind_assistant_description">
+        Allows an app signed with the same certificate as Luma Assistant to bind its
+        assistant service and send allowlisted requests.
+    </string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media sessions (Phase 5): no permissions of its own; visibility of other apps' sessions
+     comes from the user-granted notification access (see :integrations:notifications). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
