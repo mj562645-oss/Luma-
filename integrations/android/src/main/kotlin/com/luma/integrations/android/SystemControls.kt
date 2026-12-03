@@ -327,7 +327,7 @@ class AndroidSystemControls(
         val manager = cameras ?: return
         torchWatched = runCatching {
             manager.registerTorchCallback(object : CameraManager.TorchCallback() {
-                override fun onTorchModeChanged(enabled: Boolean) {
+                override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                     torchOn = enabled
                 }
             }, null)

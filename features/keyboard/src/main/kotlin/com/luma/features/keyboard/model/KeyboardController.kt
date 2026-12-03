@@ -69,7 +69,9 @@ class KeyboardController(
             Key.Paste -> state.clipboard?.let { connection.commitText(it) }
             Key.Enter -> {
                 finishWord()
-                if (!connection.performEditorAction(state.enterAction)) connection.insertNewline()
+                val action = state.enterAction
+                // Done/Send/… go to the editor as actions; a plain newline is just a newline.
+                if (action == EnterAction.NEWLINE || !connection.performEditorAction(action)) connection.insertNewline()
             }
         }
     }

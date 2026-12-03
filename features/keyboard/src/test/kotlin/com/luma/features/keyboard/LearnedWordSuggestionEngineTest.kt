@@ -15,7 +15,8 @@ class LearnedWordSuggestionEngineTest {
         e.learn("luma")
         assertEquals(listOf("luma", "lunch"), e.suggestionsFor("l"))
         // A two-letter prefix is enough; exact words are not suggested for themselves.
-        assertEquals(listOf("lunch"), e.suggestionsFor("lum"))
+        assertEquals(listOf("luma", "lunch"), e.suggestionsFor("lu"))
+        assertTrue(e.suggestionsFor("luma").isEmpty())
         assertTrue(e.suggestionsFor("z").isEmpty())
     }
 

@@ -41,7 +41,7 @@ class LearnedWordSuggestionEngine(private val file: File?, private val maxWords:
     override fun suggestionsFor(prefix: String): List<String> {
         ensureLoaded()
         val needle = prefix.lowercase()
-        if (needle.length < 2) return emptyList()
+        if (needle.isEmpty()) return emptyList()
         return counts.entries
             .filter { it.key.startsWith(needle) && it.key != needle }
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })

@@ -117,11 +117,11 @@ fun HomeScreen(
     var shownNotice by remember { mutableStateOf(preset) }
 
     LaunchedEffect(notice) {
-        if (notice != null) {
-            shownNotice = notice
-            delay(NOTICE_MILLIS)
-            notice = null
-        }
+        // A local read: `notice` is a remembered delegate, so it gets no smart cast.
+        val shown = notice ?: return@LaunchedEffect
+        shownNotice = shown
+        delay(NOTICE_MILLIS)
+        notice = null
     }
 
     Column(
