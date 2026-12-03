@@ -90,7 +90,7 @@ jobs:
           ann=$(python3 - <<'PY_ANN'
           import os, re, glob, collections, xml.etree.ElementTree as ET
           err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
-          pat = re.compile(r"What went wrong|Execution failed for task|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
+          pat = re.compile(r"What went wrong|Execution failed for task|Could not (resolve|GET|download|find|read)|Failed to|FAILURE:|Where:|Try:|Run with|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
           lines = []
           before = collections.OrderedDict()
           for f in ("unit-tests.log", "assemble.log", "lint.log"):
@@ -98,8 +98,16 @@ jobs:
                   continue
               per = collections.OrderedDict()
               recent = collections.deque(maxlen=6)
+              following = 0  # lines that follow "* What went wrong:" are quoted verbatim
               for l in open(f, errors="replace"):
                   l = l.rstrip()
+                  if following > 0:
+                      following -= 1
+                      if l.strip():
+                          per.setdefault("* gradle", []).append("    " + l.strip()[:160])
+                          continue
+                  if l.startswith("* What went wrong:"):
+                      following = 8
                   m = err.match(l)
                   if m:
                       per.setdefault(m.group(1), []).append(m.group(2) + " " + m.group(3)[:150])
