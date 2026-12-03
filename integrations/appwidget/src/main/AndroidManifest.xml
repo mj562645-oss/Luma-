@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- com.luma.integrations.appwidget -->
-<manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
       Android 11+ package visibility: the widget picker lists the widgets other apps
       offer, which means asking AppWidgetManager for every provider. Declaring the

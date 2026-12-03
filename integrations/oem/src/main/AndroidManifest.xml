@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- com.luma.integrations.oem -->
-<manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
       Vendor settings screens the OEM registry resolves before it offers a fix. On Android 11+
       resolveActivity() is filtered to packages the app can see, so without this the vendor
