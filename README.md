@@ -40,12 +40,11 @@ package, and a physical P30 / matching firmware is required before compatibility
 claimed. Third-party app UIs, SystemUI and protected lock-screen controls are explicitly
 out of scope unless Huawei exposes the relevant theme resources.
 
-> **Verification status:** nothing in this repository has been compiled yet — the
-> environment the code was written in has no JDK and cannot reach Gradle's repositories,
-> and GitHub Actions is disabled on the repository. The code is written against the
-> pinned AndroidX / Compose versions and checked structurally, but the first
-> `./gradlew assembleDebug` on a real machine is still the real test. Please run it (or
-> enable Actions) and report what it finds.
+> **Verification status:** the latest GitHub Actions run built the debug APKs, ran unit
+> tests and lint successfully: [run 48574296486](https://github.com/mj562645-oss/Luma-/actions/runs/48574296486).
+> The result-summary filter excludes Gradle's generic “Run with --info” advice so benign
+> native-library strip warnings are not misreported as build failures. Local Gradle
+> execution remains unavailable here because this workspace has no JDK or Android SDK.
 
 | Deliverable | State |
 |---|---|

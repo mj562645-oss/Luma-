@@ -90,7 +90,9 @@ jobs:
           ann=$(python3 - <<'PY_ANN'
           import os, re, glob, collections, xml.etree.ElementTree as ET
           err = re.compile(r"^e: file:///[^ ]*?/((?:app|LumaAssistant|(?:core|features|integrations|assistant|build-logic)/[\w-]+))/src/[^ ]*/([\w.]+.kt):(\d+:\d+ .*)$")
-          pat = re.compile(r"What went wrong|Execution failed for task|Could not (resolve|GET|download|find|read)|Failed to|FAILURE:|Where:|Try:|Run with|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
+          # Gradle appends "Run with --info" to benign packaging warnings too; it is
+          # guidance, not a failure signal, so do not create an error annotation for it.
+          pat = re.compile(r"What went wrong|Execution failed for task|Could not (resolve|GET|download|find|read)|Failed to|FAILURE:|Where:|Try:|^> Task .* FAILED|^> Process|non-zero exit|There were failing tests|tests completed|No tests found|Check the report|Caused by: [\w. ]*(Exception|Error)|BUILD FAILED")
           lines = []
           before = collections.OrderedDict()
           for f in ("unit-tests.log", "assemble.log", "lint.log"):
