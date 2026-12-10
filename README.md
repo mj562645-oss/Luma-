@@ -30,6 +30,16 @@ folders), 9 (other apps' widgets) and 10 (lock screen boundary) are implemented.
 says so, and the one module that cannot ship in an ordinary APK (`integrations:system-ui`)
 is kept off its classpath rather than stubbed.
 
+### Phase 11 — EMUI OS 27 theme source kit
+
+An isolated Huawei P30 / EMUI 12 theme design and Theme Studio handoff is in
+[`emui-os-27/`](emui-os-27/). It contains two custom static wallpaper exports, original
+generic icon artwork, a resource inventory, test plan and a compatibility report. It is
+**not** an installable `.hwt` yet: Huawei Theme Studio must generate the proprietary
+package, and a physical P30 / matching firmware is required before compatibility can be
+claimed. Third-party app UIs, SystemUI and protected lock-screen controls are explicitly
+out of scope unless Huawei exposes the relevant theme resources.
+
 > **Verification status:** nothing in this repository has been compiled yet — the
 > environment the code was written in has no JDK and cannot reach Gradle's repositories,
 > and GitHub Actions is disabled on the repository. The code is written against the

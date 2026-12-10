@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2160" viewBox="0 0 1080 2160">
+<defs>
+ <linearGradient id="bg" x2=".9" y2="1"><stop stop-color="#0c1830"/><stop offset=".52" stop-color="#101d32"/><stop offset="1" stop-color="#050a14"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#5e9bd5" stop-opacity=".62"/><stop offset=".42" stop-color="#2b5a87" stop-opacity=".3"/><stop offset="1" stop-color="#07101f" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x1=".12" y1=".08" x2=".86" y2=".95"><stop stop-color="#e6f4ff" stop-opacity=".48"/><stop offset=".22" stop-color="#8ac7ff" stop-opacity=".13"/><stop offset=".58" stop-color="#3276ae" stop-opacity=".09"/><stop offset="1" stop-color="#d5ecff" stop-opacity=".3"/></linearGradient>
+ <linearGradient id="rim" x2=".7" y2="1"><stop stop-color="#fff" stop-opacity=".86"/><stop offset=".48" stop-color="#8bcaff" stop-opacity=".18"/><stop offset="1" stop-color="#77a9d4" stop-opacity=".48"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="48"/></filter>
+</defs>
+<rect width="1080" height="2160" fill="url(#bg)"/><ellipse cx="730" cy="360" rx="570" ry="600" fill="url(#halo)"/><ellipse cx="150" cy="1560" rx="490" ry="580" fill="#3678ae" opacity=".2" filter="url(#soft)"/>
+<path d="M-180 1510 C100 1250 310 1320 490 1530 C690 1760 895 1710 1220 1440 L1220 2160H-180Z" fill="#0b1728" opacity=".8"/><path d="M-170 1670 C110 1410 300 1460 500 1660 C710 1870 900 1820 1230 1570 L1230 2200H-170Z" fill="#254768" opacity=".64"/>
+<g transform="translate(690 1620) rotate(-24)"><ellipse rx="320" ry="470" fill="url(#glass)" stroke="url(#rim)" stroke-width="5"/><ellipse rx="255" ry="380" fill="none" stroke="#d8efff" stroke-opacity=".32" stroke-width="2"/><path d="M-130 -370 C40 -450 245 -255 250 -55 C255 80 185 150 115 211" fill="none" stroke="#fff" stroke-opacity=".72" stroke-width="17" stroke-linecap="round"/><path d="M-230 300 C-90 430 115 390 232 250" fill="none" stroke="#5ab4ff" stroke-opacity=".3" stroke-width="14" stroke-linecap="round"/></g>
+<circle cx="226" cy="1870" r="68" fill="#a7d8ff" opacity=".08"/><circle cx="226" cy="1870" r="48" fill="none" stroke="#d3edff" stroke-opacity=".42" stroke-width="3"/>
+</svg>
